@@ -6,6 +6,7 @@ from typing import Optional, List, Tuple, Dict, Any
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 from fastapi import HTTPException, status
+from backend.app.core.config import settings
 from backend.app.models.agent_event import AgentRun, AgentEvent
 from backend.app.models.enums import AgentRunStatus, ApplicationStatus
 from backend.app.models.job import Job, JobSource
@@ -118,6 +119,18 @@ def build_targeted_api_queries(
     return queries[:max_queries]
 
 
+def _is_source_configured(src: JobSource) -> bool:
+    """Check whether a metered/API-key source actually has credentials configured."""
+    cfg = src.config or {}
+    if src.code == "jsearch":
+        return bool(cfg.get("api_key") or settings.JSEARCH_RAPIDAPI_KEY)
+    if src.code == "serpapi":
+        return bool(cfg.get("api_key") or settings.SERPAPI_API_KEY)
+    if src.code == "adzuna":
+        return bool((cfg.get("app_id") or settings.ADZUNA_APP_ID) and (cfg.get("app_key") or settings.ADZUNA_APP_KEY))
+    return True
+
+
 def plan_discovery_execution(
     user: UserProfile,
     pref: JobPreference,
@@ -125,24 +138,64 @@ def plan_discovery_execution(
     clean_roles: List[str],
     clean_locations: List[str],
     allowed_modes: List[str],
+    max_qualified_limit: int = 25,
 ) -> Dict[str, Any]:
-    """Build an explicit, auditable Agent Execution Plan from CV profile + search settings."""
+    """
+    Build a budgeted, wave-tiered Agent Execution Plan:
+      - Wave 1 (Precision Paid/Keyed APIs: jsearch, serpapi, adzuna): max 2 queries x 2 locations
+      - Wave 2 (Free Public Feeds: remotive, remoteok, arbeitnow): max 2 queries x 1 location (skipped if Wave 1 hits limit)
+      - Wave 3 (Fallback Aggregator: live_aggregator): max 1 query x 1 location (only if Waves 1+2 still need jobs)
+    Prevents API quota burn (e.g. 126 calls/click) and caps saved DB results at Top `max_qualified_limit`.
+    """
     queries = build_targeted_api_queries(
         target_roles=clean_roles,
         cv_skills=user.skills or [],
         experience_levels=pref.experience_levels or [],
+        max_queries=4,
     )
+    locations = clean_locations[:2] if clean_locations else [None]
     remote_only = allowed_modes == ["remote"]
     onsite_only = "remote" not in allowed_modes
-    active_sources = [
+
+    eligible_sources = [
         s for s in sorted(sources, key=lambda s: SOURCE_PRIORITY.get(s.code, 99))
-        if not (onsite_only and s.code in ("remotive", "remoteok"))
+        if _is_source_configured(s) and not (onsite_only and s.code in ("remotive", "remoteok"))
     ]
+
+    wave1_tasks: List[Tuple[JobSource, str, Optional[str]]] = []
+    wave2_tasks: List[Tuple[JobSource, str, Optional[str]]] = []
+    wave3_tasks: List[Tuple[JobSource, str, Optional[str]]] = []
+
+    top_queries = queries[:2]
+    primary_loc = locations[0] if locations else None
+
+    for src in eligible_sources:
+        if src.code in ("jsearch", "serpapi", "adzuna"):
+            for term in top_queries:
+                for loc in locations:
+                    wave1_tasks.append((src, term, loc))
+        elif src.code in ("remotive", "remoteok"):
+            # Remote feeds are location-agnostic endpoints: 1 call per top query avoids duplicate work
+            for term in top_queries:
+                wave2_tasks.append((src, term, primary_loc if remote_only else None))
+        elif src.code == "arbeitnow":
+            for term in top_queries:
+                wave2_tasks.append((src, term, primary_loc))
+        else:
+            if top_queries:
+                wave3_tasks.append((src, top_queries[0], primary_loc))
+
+    planned_waves = [w for w in (wave1_tasks, wave2_tasks, wave3_tasks) if w]
+    total_planned_calls = sum(len(w) for w in planned_waves)
+
     return {
-        "queries": queries,
-        "locations": clean_locations[:3] if clean_locations else [None],
-        "sources": active_sources,
-        "source_codes": [s.code for s in active_sources],
+        "queries": top_queries,
+        "locations": locations,
+        "sources": eligible_sources,
+        "source_codes": [s.code for s in eligible_sources],
+        "planned_waves": planned_waves,
+        "max_api_calls": total_planned_calls,
+        "max_qualified_limit": max_qualified_limit,
         "cv_skills_used": list((user.skills or [])[:3]),
         "experience_levels": list(pref.experience_levels or []),
         "remote_only": remote_only,
@@ -226,6 +279,7 @@ async def _run_discovery_stage(
         clean_roles=clean_roles,
         clean_locations=clean_locations,
         allowed_modes=allowed_modes,
+        max_qualified_limit=cycle_limit,
     )
 
     skills_preview = ", ".join(plan["cv_skills_used"]) or "none listed"
@@ -236,13 +290,16 @@ async def _run_discovery_stage(
         "PLANNING",
         "PLAN_CREATED",
         (
-            f"Built plan: {len(plan['queries'])} targeted queries (CV skills: [{skills_preview}], "
-            f"level: [{levels_preview}], threshold >= {plan['min_match_score']}%) across {len(plan['sources'])} feeds."
+            f"Budgeted plan: max {plan['max_api_calls']} API calls across {len(plan['planned_waves'])} waves "
+            f"(limit: top {plan['max_qualified_limit']} jobs, skills: [{skills_preview}], "
+            f"level: [{levels_preview}], score >= {plan['min_match_score']}%)."
         ),
         {
             "queries": plan["queries"],
             "locations": plan["locations"],
             "sources": plan["source_codes"],
+            "max_api_calls": plan["max_api_calls"],
+            "max_qualified_limit": plan["max_qualified_limit"],
             "experience_levels": plan["experience_levels"],
         },
     )
@@ -252,7 +309,7 @@ async def _run_discovery_stage(
         run.id,
         "DISCOVERY",
         "DISCOVERY_STARTED",
-        f"Executing concurrent API fetch ({', '.join(plan['queries'][:3])}) with pre-DB candidate validation...",
+        f"Executing Wave-tiered API fetch ({', '.join(plan['queries'][:2])}) with early-stop cap ({plan['max_qualified_limit']})...",
     )
 
     total_fetched, new_jobs, rejected_count, touched_job_ids = await discover_and_ingest_concurrent(
@@ -266,6 +323,8 @@ async def _run_discovery_stage(
         experience_levels=plan["experience_levels"],
         user=user,
         pref=pref,
+        planned_waves=plan["planned_waves"],
+        max_qualified_limit=plan["max_qualified_limit"],
     )
 
     run.jobs_discovered = new_jobs

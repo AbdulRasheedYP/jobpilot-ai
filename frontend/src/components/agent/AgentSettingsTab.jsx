@@ -286,6 +286,32 @@ export default function AgentSettingsTab({
             Only real jobs passing all validation steps AND scoring {prefForm.min_match_score}%+ will appear in Validated Jobs.
           </span>
         </div>
+
+        <div className="space-y-2 text-xs pt-2 border-t border-slate-100">
+          <div className="flex items-center justify-between">
+            <label className="font-bold text-slate-800">Max Validated Jobs per Run</label>
+            <span className="text-slate-400 text-[11px]">Early-stops API waves once top matches are found</span>
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {[10, 20, 25, 50].map((cap) => {
+              const active = (Number(prefForm.max_results) || 25) === cap;
+              return (
+                <button
+                  key={cap}
+                  type="button"
+                  onClick={() => setPrefForm({ ...prefForm, max_results: cap })}
+                  className={`py-2 px-3 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
+                    active
+                      ? 'bg-emerald-50 border-emerald-300 text-emerald-800 shadow-2xs font-bold'
+                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Top {cap}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       <AgentAuditLog

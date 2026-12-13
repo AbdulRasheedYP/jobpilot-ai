@@ -310,21 +310,21 @@ async def discover_and_ingest_concurrent(
     experience_levels: Optional[List[str]] = None,
     user: Optional[UserProfile] = None,
     pref: Optional[Any] = None,
-    max_concurrency: int = 8,
+    planned_waves: Optional[List[List[Tuple[JobSource, str, Optional[str]]]]] = None,
+    max_qualified_limit: int = 25,
+    max_concurrency: int = 6,
     per_call_timeout: float = 15.0,
 ) -> Tuple[int, int, int, List[uuid.UUID]]:
     """
-    Execute targeted external job API fetches concurrently, validate each fetched payload
-    IN MEMORY against candidate criteria & CV threshold when user/pref are supplied,
-    and persist ONLY qualifying matches in one atomic database transaction.
+    Execute budgeted API waves concurrently with early-stopping once `max_qualified_limit`
+    validated jobs are collected. Deduplicates in memory, ranks by match score descending,
+    and persists AT MOST `max_qualified_limit` best-matching jobs into the database.
     """
     import asyncio
     import logging
 
     log = logging.getLogger(__name__)
     semaphore = asyncio.Semaphore(max_concurrency)
-    fetch_jobs_tasks = []
-    task_sources: List[JobSource] = []
 
     async def _bounded_fetch(src: JobSource, term: str, loc: Optional[str]):
         adapter = get_source_adapter(src.code, config=src.config)
@@ -340,45 +340,69 @@ async def discover_and_ingest_concurrent(
                 timeout=per_call_timeout,
             )
 
-    for src in sources:
-        if onsite_only and src.code in ("remotive", "remoteok"):
-            continue
-        for term in search_terms:
-            for loc in locations:
-                task_sources.append(src)
-                fetch_jobs_tasks.append(_bounded_fetch(src, term, loc))
+    if planned_waves is None:
+        flat_wave: List[Tuple[JobSource, str, Optional[str]]] = []
+        for src in sources:
+            if onsite_only and src.code in ("remotive", "remoteok"):
+                continue
+            for term in search_terms:
+                for loc in locations:
+                    flat_wave.append((src, term, loc))
+        waves = [flat_wave] if flat_wave else []
+    else:
+        waves = [w for w in planned_waves if w]
 
-    if not fetch_jobs_tasks:
+    if not waves:
         return 0, 0, 0, []
-
-    results = await asyncio.gather(*fetch_jobs_tasks, return_exceptions=True)
-
-    qualified_items: List[Tuple[JobSource, Any]] = []
-    total_fetched = 0
-    rejected_count = 0
 
     validator_fn = None
     if user is not None and pref is not None:
         from backend.app.services.matching_engine import validate_fetched_payload_for_candidate
         validator_fn = validate_fetched_payload_for_candidate
 
-    for src, res in zip(task_sources, results):
-        if isinstance(res, Exception):
-            log.warning(f"Concurrent fetch failed/timed out on {src.code}: {res}")
-            continue
-        if not res:
-            continue
-        total_fetched += len(res)
-        for payload in res:
-            if validator_fn is not None:
-                is_qualified, _ = validator_fn(user, pref, src.code, src.id, payload)
-                if not is_qualified:
-                    rejected_count += 1
-                    continue
-            qualified_items.append((src, payload))
+    scored_qualified: List[Tuple[float, JobSource, Any]] = []
+    seen_canon = set()
+    total_fetched = 0
+    rejected_count = 0
 
-    new_count, _, skipped_invalid, touched_ids = upsert_jobs_batch(db=db, fetched_items=qualified_items)
-    return total_fetched, new_count, rejected_count + skipped_invalid, touched_ids
+    for wave in waves:
+        if len(scored_qualified) >= max_qualified_limit:
+            break  # Early stop: quota already reached with validated jobs
+
+        tasks = [_bounded_fetch(src, term, loc) for src, term, loc in wave]
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+
+        for (src, _, _), res in zip(wave, results):
+            if isinstance(res, Exception):
+                log.warning(f"Concurrent fetch failed/timed out on {src.code}: {res}")
+                continue
+            if not res:
+                continue
+
+            total_fetched += len(res)
+            for payload in res:
+                canon_url = payload.canonical_url or normalize_url(payload.application_url)
+                if canon_url in seen_canon:
+                    continue
+
+                if validator_fn is not None:
+                    is_qualified, match_score, _ = validator_fn(user, pref, src.code, src.id, payload)
+                    if not is_qualified:
+                        rejected_count += 1
+                        continue
+                else:
+                    match_score = 0.0
+
+                seen_canon.add(canon_url)
+                scored_qualified.append((match_score, src, payload))
+
+    # Rank by highest CV match score descending and enforce hard Top-N result limit
+    scored_qualified.sort(key=lambda item: item[0], reverse=True)
+    capped_items = [(src, payload) for _, src, payload in scored_qualified[:max_qualified_limit]]
+    trimmed_overflow = max(0, len(scored_qualified) - len(capped_items))
+
+    new_count, _, skipped_invalid, touched_ids = upsert_jobs_batch(db=db, fetched_items=capped_items)
+    return total_fetched, new_count, rejected_count + skipped_invalid + trimmed_overflow, touched_ids
 
 
 def _apply_job_filters(

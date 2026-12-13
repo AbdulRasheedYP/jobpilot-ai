@@ -431,15 +431,15 @@ def validate_fetched_payload_for_candidate(
     source_code: str,
     source_id: uuid.UUID,
     payload: Any,
-) -> Tuple[bool, Optional[str]]:
+) -> Tuple[bool, float, Optional[str]]:
     """
     Pre-DB In-Memory Validator Gate:
     Validates a raw API JobPayload against the candidate's search criteria,
     profile eligibility, and CV match threshold BEFORE writing to the database.
-    Prevents irrelevant or unmatched API results from polluting PostgreSQL.
+    Returns (is_qualified, score, reject_reason).
     """
     if source_code != "mock_portal" and not is_valid_external_job_url(payload.application_url):
-        return False, "Invalid or placeholder external URL"
+        return False, 0.0, "Invalid or placeholder external URL"
 
     # Build a detached transient Job instance (no relationship backrefs) for deterministic evaluation
     transient_job = Job(
@@ -465,14 +465,15 @@ def validate_fetched_payload_for_candidate(
 
     passed, details, reasons = check_eligibility(user=user, pref=pref, job=transient_job)
     if not passed:
-        return False, (reasons[0] if reasons else "Failed eligibility gate")
+        return False, 0.0, (reasons[0] if reasons else "Failed eligibility gate")
 
     score_data = calculate_match_score(user=user, pref=pref, job=transient_job)
+    overall_score = float(score_data["overall_score"])
     min_threshold = float(pref.min_match_score if pref.min_match_score is not None else 65)
-    if float(score_data["overall_score"]) < min_threshold:
-        return False, f"Score {score_data['overall_score']}% below threshold {min_threshold}%"
+    if overall_score < min_threshold:
+        return False, overall_score, f"Score {overall_score}% below threshold {min_threshold}%"
 
-    return True, None
+    return True, overall_score, None
 
 
 def evaluate_and_save_match(

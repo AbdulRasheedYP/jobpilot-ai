@@ -32,6 +32,7 @@ const INITIAL_PREF_FORM = {
   experience_levels: ['fresher', 'junior'],
   min_match_score: 65,
   posted_within_days: 7,
+  max_results: 25,
 };
 
 const INITIAL_META_OPTIONS = {
@@ -248,14 +249,15 @@ export function useJobPilotWorkspace(showToast) {
       const res = await authFetch('/preferences');
       if (res && res.ok) {
         const data = await res.json();
-        setPrefForm({
+        setPrefForm((prev) => ({
           target_roles: Array.isArray(data?.target_roles) ? data.target_roles : [],
           target_countries: Array.isArray(data?.target_countries) ? data.target_countries : [],
           work_modes: Array.isArray(data?.work_modes) && data.work_modes.length ? data.work_modes : ['remote', 'onsite'],
           experience_levels: Array.isArray(data?.experience_levels) && data.experience_levels.length ? data.experience_levels : ['fresher', 'junior'],
           min_match_score: data?.min_match_score != null ? data.min_match_score : 65,
           posted_within_days: data?.posted_within_days != null ? data.posted_within_days : 7,
-        });
+          max_results: prev?.max_results || 25,
+        }));
       }
     } catch (e) {
       console.error('Fetch preferences error:', e);
@@ -451,7 +453,7 @@ export function useJobPilotWorkspace(showToast) {
     try {
       const res = await authFetch('/agent/run', {
         method: 'POST',
-        body: JSON.stringify({ run_type: 'FULL_CYCLE', limit: 25 }),
+        body: JSON.stringify({ run_type: 'FULL_CYCLE', limit: Number(prefForm.max_results) || 25 }),
       });
       const data = await res?.json().catch(() => ({}));
       if (res && res.ok) {

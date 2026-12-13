@@ -270,3 +270,110 @@ async def test_pre_db_validator_blocks_irrelevant_jobs_from_database(db_session,
     stored_titles = [j.title for j in db_session.query(Job).all()]
     assert "Junior Python Developer" in stored_titles
     assert "Senior Java Enterprise Architect" not in stored_titles
+
+
+def test_plan_discovery_execution_budgets_waves_and_skips_unconfigured(db_session, test_user):
+    from unittest.mock import patch
+    from backend.app.models.job import JobSource
+    from backend.app.models.user_profile import JobPreference
+    from backend.app.services.agent_service import plan_discovery_execution
+
+    sources = [
+        JobSource(name="JSearch", code="jsearch", adapter_class="JSearchAdapter", is_enabled=True, config={}),
+        JobSource(name="SerpApi", code="serpapi", adapter_class="SerpApiGoogleJobsAdapter", is_enabled=True, config={}),
+        JobSource(name="Remotive", code="remotive", adapter_class="RemotiveAdapter", is_enabled=True, config={}),
+        JobSource(name="RemoteOK", code="remoteok", adapter_class="RemoteOKAdapter", is_enabled=True, config={}),
+    ]
+    pref = JobPreference(
+        user_profile_id=test_user.id,
+        target_roles=["Backend Developer", "Python Developer"],
+        target_countries=["Kochi", "Bangalore", "Remote"],
+        work_modes=["remote", "onsite"],
+        experience_levels=["junior"],
+        min_match_score=65,
+        posted_within_days=7,
+    )
+
+    # With JSearch & SerpApi keys missing, Planner skips metered APIs and schedules Wave 2 only (4 calls max)
+    with patch("backend.app.core.config.settings.JSEARCH_RAPIDAPI_KEY", ""), \
+         patch("backend.app.core.config.settings.SERPAPI_API_KEY", ""):
+        plan = plan_discovery_execution(
+            user=test_user,
+            pref=pref,
+            sources=sources,
+            clean_roles=pref.target_roles,
+            clean_locations=pref.target_countries,
+            allowed_modes=pref.work_modes,
+            max_qualified_limit=20,
+        )
+
+    assert plan["source_codes"] == ["remotive", "remoteok"]
+    assert plan["max_api_calls"] == 4  # 2 remote sources x 2 top queries x 1 call
+    assert plan["max_qualified_limit"] == 20
+
+
+@pytest.mark.asyncio
+async def test_wave_discovery_early_stops_and_caps_at_limit(db_session, test_user):
+    from datetime import datetime, timezone
+    from unittest.mock import AsyncMock, MagicMock, patch
+    from backend.app.models.job import JobSource
+    from backend.app.models.user_profile import JobPreference
+    from backend.app.adapters.sources.base import JobPayload
+    from backend.app.services.job_service import discover_and_ingest_concurrent
+
+    test_user.skills = ["Python", "FastAPI", "PostgreSQL", "Docker"]
+    test_user.experience = []
+    pref = JobPreference(
+        user_profile_id=test_user.id,
+        target_roles=["Python Developer"],
+        target_countries=["Remote"],
+        work_modes=["remote"],
+        experience_levels=["fresher", "junior"],
+        min_match_score=65,
+        posted_within_days=7,
+    )
+    src1 = JobSource(name="JSearch", code="jsearch", adapter_class="JSearchAdapter", is_enabled=True)
+    src2 = JobSource(name="Remotive", code="remotive", adapter_class="RemotiveAdapter", is_enabled=True)
+    db_session.add_all([pref, src1, src2])
+    db_session.commit()
+
+    wave1_jobs = [
+        JobPayload(
+            external_id=f"w1-{i}",
+            title="Junior Python Developer",
+            company_name=f"Tech {i}",
+            description="Python FastAPI PostgreSQL Docker",
+            location="Remote",
+            is_remote=True,
+            skills_required=["Python", "FastAPI", "PostgreSQL"],
+            application_url=f"https://careers.tech{i}.io/python-{i}",
+            canonical_url=f"https://careers.tech{i}.io/python-{i}",
+            posted_at=datetime.now(timezone.utc),
+        )
+        for i in range(5)
+    ]
+    mock_w1 = MagicMock()
+    mock_w1.fetch_jobs = AsyncMock(return_value=wave1_jobs)
+    mock_w2 = MagicMock()
+    mock_w2.fetch_jobs = AsyncMock(return_value=[])
+
+    with patch(
+        "backend.app.services.job_service.get_source_adapter",
+        side_effect=lambda code, config=None: mock_w1 if code == "jsearch" else mock_w2,
+    ):
+        total_fetched, new_count, rejected_count, touched_ids = await discover_and_ingest_concurrent(
+            db=db_session,
+            sources=[src1, src2],
+            search_terms=["Junior Python Developer"],
+            locations=["Remote"],
+            user=test_user,
+            pref=pref,
+            planned_waves=[[(src1, "Junior Python Developer", "Remote")], [(src2, "Junior Python Developer", "Remote")]],
+            max_qualified_limit=3,
+        )
+
+    assert total_fetched == 5
+    assert new_count == 3  # hard capped at Top 3
+    assert rejected_count == 2  # 2 overflow trimmed before DB write
+    assert len(touched_ids) == 3
+    mock_w2.fetch_jobs.assert_not_called()  # Wave 2 skipped via early-stop!
