@@ -46,6 +46,18 @@ async def lifespan(app: FastAPI):
                 src.permits_auto_apply = False
 
         seed_master_lookups_if_empty(db)
+
+        # Recover any orphaned RUNNING agent cycles left behind by a container restart
+        from datetime import datetime, timezone
+        from backend.app.models.agent_event import AgentRun
+        from backend.app.models.enums import AgentRunStatus
+
+        stale_runs = db.query(AgentRun).filter(AgentRun.status == AgentRunStatus.RUNNING).all()
+        for stale_run in stale_runs:
+            stale_run.status = AgentRunStatus.FAILED
+            stale_run.error_summary = "Interrupted by server restart. Please start a fresh validation cycle."
+            stale_run.finished_at = datetime.now(timezone.utc)
+
         db.commit()
     except Exception:
         db.rollback()

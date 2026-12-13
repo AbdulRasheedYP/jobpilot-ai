@@ -314,7 +314,7 @@ async def discover_and_ingest_concurrent(
     planned_waves: Optional[List[List[Tuple[JobSource, str, Optional[str]]]]] = None,
     max_qualified_limit: int = 25,
     max_concurrency: int = 6,
-    per_call_timeout: float = 15.0,
+    per_call_timeout: float = 30.0,
 ) -> Tuple[int, int, int, List[uuid.UUID]]:
     """
     Execute budgeted API waves concurrently with early-stopping once `max_qualified_limit`

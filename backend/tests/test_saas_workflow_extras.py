@@ -170,3 +170,12 @@ async def test_background_agent_run_returns_immediately_and_honors_stop(
     )
     assert stop_resp.status_code == 200
     assert stop_resp.json()["status"] == AgentRunStatus.STOPPED.value
+
+
+def test_location_aliases_for_kerala_and_indian_cities():
+    from backend.app.services.matching_engine import _location_matches
+
+    assert _location_matches(["kochi, kerala"], "Kochi, Keralam, India".lower()) is True
+    assert _location_matches(["kochi"], "Ernakulam, Keralam, India".lower()) is True
+    assert _location_matches(["bangalore, india"], "Bengaluru, Karnataka, India".lower()) is True
+    assert _location_matches(["kochi, kerala"], "Berlin, Germany".lower()) is False

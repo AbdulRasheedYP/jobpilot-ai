@@ -14,6 +14,51 @@ STOP_WORDS = {"and", "the", "for", "with", "level", "core", "general", "to", "in
 SENIOR_TITLE_KEYWORDS = {"senior", "sr", "lead", "principal", "staff", "architect", "director", "head", "vp", "manager"}
 JUNIOR_TITLE_KEYWORDS = {"intern", "trainee", "fresher", "entry", "junior", "jr", "associate", "graduate"}
 
+LOCATION_ALIASES = {
+    "kochi": ("kochi", "cochin", "ernakulam", "infopark"),
+    "ernakulam": ("ernakulam", "kochi", "cochin", "infopark"),
+    "cochin": ("cochin", "kochi", "ernakulam"),
+    "kerala": ("kerala", "keralam", "kochi", "ernakulam", "trivandrum", "thiruvananthapuram", "calicut", "kozhikode", "thrissur", "technopark"),
+    "trivandrum": ("trivandrum", "thiruvananthapuram", "technopark"),
+    "thiruvananthapuram": ("thiruvananthapuram", "trivandrum", "technopark"),
+    "calicut": ("calicut", "kozhikode"),
+    "bangalore": ("bangalore", "bengaluru"),
+    "bengaluru": ("bengaluru", "bangalore"),
+    "mumbai": ("mumbai", "navi mumbai", "thane", "bombay"),
+    "delhi": ("delhi", "new delhi", "ncr", "noida", "gurgaon", "gurugram"),
+    "gurugram": ("gurugram", "gurgaon", "delhi", "ncr"),
+    "gurgaon": ("gurgaon", "gurugram", "delhi", "ncr"),
+    "chennai": ("chennai", "madras"),
+    "hyderabad": ("hyderabad", "cyberabad", "secunderabad"),
+    "india": ("india", "in", "kerala", "keralam", "kochi", "ernakulam", "bangalore", "bengaluru", "chennai", "hyderabad", "mumbai", "pune", "delhi", "noida", "gurugram"),
+}
+
+
+def _location_matches(candidate_locs: List[str], job_loc_lower: str) -> bool:
+    """Match candidate location preferences against normalized API job locations (including regional spellings)."""
+    if not candidate_locs:
+        return True
+    if any(g in candidate_locs for g in ("remote", "worldwide", "all")):
+        return True
+    if not job_loc_lower:
+        return False
+
+    for raw_loc in candidate_locs:
+        loc = raw_loc.strip().lower()
+        if not loc:
+            continue
+        if loc in job_loc_lower:
+            return True
+        # Split composite inputs like "Kochi, Kerala" so primary city/state matches "Kochi, Keralam, India"
+        tokens = [t.strip() for t in re.split(r"[,/]+", loc) if len(t.strip()) >= 2]
+        for tok in tokens:
+            if tok in ("in", "us", "uk") and tok not in job_loc_lower.split():
+                continue
+            aliases = LOCATION_ALIASES.get(tok, (tok,))
+            if any(_word_in_text(alias, job_loc_lower) for alias in aliases):
+                return True
+    return False
+
 
 def _word_in_text(word: str, text: str) -> bool:
     return bool(re.search(r"\b" + re.escape(word) + r"\b", text))
@@ -170,7 +215,7 @@ def check_eligibility(
             return False, details, reasons
     else:
         job_loc_lower = (job.location or "").lower()
-        if not candidate_locs or any(loc in job_loc_lower for loc in candidate_locs) or any(g in candidate_locs for g in ("remote", "worldwide", "all")):
+        if _location_matches(candidate_locs, job_loc_lower):
             details["work_mode"] = "PASS"
         else:
             details["work_mode"] = "FAIL"
@@ -330,7 +375,7 @@ def calculate_match_score(
         reasons.append("Remote work mode matches preference (10/10 pts)")
     else:
         candidate_locs = [l.lower() for l in (user.preferred_locations or []) + (pref.target_countries or []) if l]
-        if any(loc in (job.location or "").lower() for loc in candidate_locs):
+        if _location_matches(candidate_locs, (job.location or "").lower()):
             location_score = 10.0
             reasons.append(f"Location '{job.location}' matches target locations (10/10 pts)")
         else:
