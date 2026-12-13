@@ -57,6 +57,18 @@ class Application(Base, TimestampMixin):
         return None
 
     @property
+    def pipeline_stage(self) -> str:
+        evidence = self.confirmation_evidence or {}
+        stage = evidence.get("pipeline_stage")
+        if isinstance(stage, str) and stage.strip():
+            return stage.strip().upper()
+        if self.status == ApplicationStatus.WITHDRAWN:
+            return "WITHDRAWN"
+        if self.status == ApplicationStatus.APPLIED_CONFIRMED:
+            return "APPLIED"
+        return "IN_PROGRESS"
+
+    @property
     def tailored_resume_text(self) -> Optional[str]:
         if self.tailored_resume:
             if self.tailored_resume.file_name and self.tailored_resume.file_name.lower().endswith(('.pdf', '.docx')):

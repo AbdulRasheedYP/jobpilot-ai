@@ -27,6 +27,7 @@ class AnswersListResponse(BaseModel):
 
 class ApplicationPatchRequest(BaseModel):
     status: Optional[ApplicationStatus] = None
+    pipeline_stage: Optional[str] = None
     notes: Optional[str] = None
     confirmation_evidence: Optional[Dict[str, Any]] = None
 
@@ -48,6 +49,7 @@ class ApplicationResponse(BaseModel):
     resume_file_name: Optional[str] = None
     source_name: Optional[str] = None
     status: ApplicationStatus
+    pipeline_stage: str = "APPLIED"
     submission_method: Optional[str] = None
     submitted_at: Optional[datetime] = None
     confirmation_evidence: Optional[Dict[str, Any]] = None

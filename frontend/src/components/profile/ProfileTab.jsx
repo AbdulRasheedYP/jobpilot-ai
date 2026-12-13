@@ -11,10 +11,12 @@ import {
   GraduationCap,
   ArrowRight,
   CheckCircle2,
+  Lock,
 } from 'lucide-react';
 import CvSyncSection from './CvSyncSection';
 import { PersonalDetailsSection, TechnicalSkillsSection } from './PersonalAndSkillsSection';
 import { ExperienceSection, EducationSection } from './ExperienceEducationSection';
+import SecuritySection from './SecuritySection';
 
 export default function ProfileTab({
   metaOptions,
@@ -42,6 +44,7 @@ export default function ProfileTab({
   handleRemoveEducation,
   newEdu,
   setNewEdu,
+  handleChangePassword,
 }) {
   const [profileSection, setProfileSection] = useState('cv_sync');
   const [showAddExp, setShowAddExp] = useState(false);
@@ -55,6 +58,7 @@ export default function ProfileTab({
     { id: 'skills', label: 'Technical Skills', icon: Zap, badge: `${(profileForm?.skills || []).length}` },
     { id: 'experience', label: 'Work Experience', icon: Briefcase, badge: `${(profileForm?.experience || []).length}` },
     { id: 'education', label: 'Education', icon: GraduationCap, badge: `${(profileForm?.education || []).length}` },
+    { id: 'security', label: 'Account Security', icon: Lock },
   ];
 
   return (
@@ -243,6 +247,10 @@ export default function ProfileTab({
               handleAddEducation={handleAddEducation}
               handleRemoveEducation={handleRemoveEducation}
             />
+          )}
+
+          {profileSection === 'security' && (
+            <SecuritySection onChangePassword={handleChangePassword} />
           )}
         </div>
       </div>

@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Play,
   RefreshCw,
+  Square,
 } from 'lucide-react';
 
 const PIPELINE_STAGES = [
@@ -81,6 +82,7 @@ export default function AgentExecutionTab({
   jobsCount = 0,
   hasEverRun,
   handleTriggerAgent,
+  handleStopAgentRun,
   fetchRunsAndLogs,
   selectAgentRun,
   setActiveTab,
@@ -139,6 +141,8 @@ export default function AgentExecutionTab({
                     ? 'Running Live Validation...'
                     : runStatus === 'COMPLETED'
                     ? 'Validation Complete'
+                    : runStatus === 'STOPPED'
+                    ? 'Validation Stopped'
                     : runStatus === 'FAILED'
                     ? 'Validation Failed'
                     : 'Ready to Execute'}
@@ -150,6 +154,8 @@ export default function AgentExecutionTab({
               <p className="text-xs text-slate-500 truncate mt-0.5">
                 {isRunning
                   ? latestLog?.message || 'Planning targeted queries & scanning real job APIs...'
+                  : runStatus === 'STOPPED'
+                  ? 'Execution stopped cleanly by user request.'
                   : runStatus === 'FAILED'
                   ? activeRun?.error_summary || 'Execution stopped due to an error.'
                   : runStatus === 'COMPLETED'
@@ -162,6 +168,18 @@ export default function AgentExecutionTab({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {isRunning && activeRun?.id && activeRun.id !== 'pending' && handleStopAgentRun && (
+              <button
+                type="button"
+                onClick={handleStopAgentRun}
+                className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs rounded-xl inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Stop active agent run"
+              >
+                <Square className="w-3 h-3 fill-rose-600" />
+                <span>Stop</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleTriggerAgent}

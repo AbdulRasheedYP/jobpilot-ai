@@ -34,6 +34,13 @@ async def start_run(
     """Launch a validated job discovery & 3-layer matching agent cycle."""
     run_type = payload.run_type if payload and payload.run_type else "FULL_CYCLE"
     cycle_limit = payload.limit if payload and payload.limit else 25
+    if payload and payload.background:
+        return agent_service.start_validated_run_background(
+            db=db,
+            user=current_user,
+            run_type=run_type,
+            limit=cycle_limit,
+        )
     return await agent_service.start_validated_run(
         db=db,
         user=current_user,

@@ -105,6 +105,7 @@ def patch_application(
         application_id=application_id,
         user_id=current_user.id,
         status_update=payload.status,
+        pipeline_stage=payload.pipeline_stage,
         notes_update=payload.notes,
         confirmation_evidence=payload.confirmation_evidence,
     )

@@ -2,7 +2,14 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 from backend.app.core.database import get_db
 from backend.app.models.user_profile import UserProfile
-from backend.app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse, UserOut
+from backend.app.schemas.auth import (
+    RegisterRequest,
+    LoginRequest,
+    TokenResponse,
+    UserOut,
+    ChangePasswordRequest,
+    MessageResponse,
+)
 from backend.app.api.deps import get_current_user
 from backend.app.services import auth_service
 
@@ -33,3 +40,13 @@ def get_current_user_profile(
 ):
     """Get the currently authenticated user's account info."""
     return current_user
+
+
+@router.post("/change-password", response_model=MessageResponse)
+def update_password(
+    payload: ChangePasswordRequest,
+    current_user: UserProfile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Update password for the signed-in user after verifying current password."""
+    return auth_service.change_password(db=db, user=current_user, payload=payload)

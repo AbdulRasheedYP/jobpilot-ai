@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
+  Bookmark,
   Globe,
   ExternalLink,
   Check,
@@ -18,6 +19,7 @@ export default function JobsTab({
   jobs,
   loading,
   handleMarkApplied,
+  handleToggleBookmark,
   hasEverRun,
   setActiveTab,
   validatedOnly,
@@ -27,6 +29,7 @@ export default function JobsTab({
   const [remoteFilter, setRemoteFilter] = useState('all'); // 'all' | 'remote'
   const [hideApplied, setHideApplied] = useState(false);
   const [strongOnly, setStrongOnly] = useState(false);
+  const [savedOnly, setSavedOnly] = useState(false);
   const [sortBy, setSortBy] = useState('score'); // 'score' | 'date'
 
   const filteredJobs = useMemo(() => {
@@ -35,6 +38,7 @@ export default function JobsTab({
       if (remoteFilter === 'remote' && !job.is_remote) return false;
       if (hideApplied && job.is_applied) return false;
       if (strongOnly && (job.match_score || 0) < 80) return false;
+      if (savedOnly && !job.is_saved) return false;
       if (q) {
         const hay = `${job.title || ''} ${job.company_name || ''} ${job.location || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -49,7 +53,7 @@ export default function JobsTab({
       }
       return (b.match_score || 0) - (a.match_score || 0);
     });
-  }, [jobs, searchTerm, remoteFilter, hideApplied, strongOnly, sortBy]);
+  }, [jobs, searchTerm, remoteFilter, hideApplied, strongOnly, savedOnly, sortBy]);
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
@@ -126,6 +130,18 @@ export default function JobsTab({
               }`}
             >
               80%+ Strong Fit
+            </button>
+            <button
+              type="button"
+              onClick={() => setSavedOnly(!savedOnly)}
+              className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer transition-all inline-flex items-center gap-1 ${
+                savedOnly
+                  ? 'bg-amber-50 border-amber-200 text-amber-800'
+                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Bookmark className={`w-3 h-3 ${savedOnly ? 'fill-amber-500 text-amber-600' : ''}`} />
+              <span>Saved</span>
             </button>
             <button
               type="button"
@@ -284,18 +300,34 @@ export default function JobsTab({
                     </div>
 
                     <div className="flex flex-col sm:flex-row md:flex-col items-stretch gap-2">
-                      {applyUrl && (
-                        <a
-                          href={applyUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-sm"
-                          title="Open verified company job page to apply directly"
-                        >
-                          <span>Apply on Official Link</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        {applyUrl && (
+                          <a
+                            href={applyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex-1 py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                            title="Open verified company job page to apply directly"
+                          >
+                            <span>Apply on Official Link</span>
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                        {handleToggleBookmark && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleBookmark(job.id)}
+                            className={`p-2 rounded-lg border transition-colors cursor-pointer ${
+                              job.is_saved
+                                ? 'bg-amber-50 border-amber-200 text-amber-600'
+                                : 'bg-white border-slate-200 text-slate-400 hover:text-amber-600 hover:border-amber-200'
+                            }`}
+                            title={job.is_saved ? 'Remove bookmark' : 'Save job bookmark'}
+                          >
+                            <Bookmark className={`w-4 h-4 ${job.is_saved ? 'fill-amber-500' : ''}`} />
+                          </button>
+                        )}
+                      </div>
 
                       {job.is_applied ? (
                         <span className="py-2 px-3 bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold text-xs rounded-lg flex items-center justify-center gap-1">
@@ -328,6 +360,7 @@ export default function JobsTab({
                 setRemoteFilter('all');
                 setHideApplied(false);
                 setStrongOnly(false);
+                setSavedOnly(false);
               }}
               className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg cursor-pointer"
             >

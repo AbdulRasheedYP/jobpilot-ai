@@ -63,6 +63,7 @@ export default function App() {
             jobs={ws.jobs}
             loading={ws.loading}
             handleMarkApplied={ws.handleMarkApplied}
+            handleToggleBookmark={ws.handleToggleBookmark}
             hasEverRun={ws.hasEverRun}
             setActiveTab={ws.setActiveTab}
             validatedOnly={ws.validatedOnly}
@@ -76,6 +77,7 @@ export default function App() {
             resumes={ws.resumes}
             setViewingApp={ws.setViewingApp}
             setModalTab={ws.setModalTab}
+            handleUpdateApplication={ws.handleUpdateApplication}
             handleDeleteApplication={ws.handleDeleteApplication}
             setActiveTab={ws.setActiveTab}
           />
@@ -108,6 +110,7 @@ export default function App() {
             handleRemoveEducation={ws.handleRemoveEducation}
             newEdu={ws.newEdu}
             setNewEdu={ws.setNewEdu}
+            handleChangePassword={ws.handleChangePassword}
           />
         )}
 
@@ -143,6 +146,7 @@ export default function App() {
             jobsCount={ws.jobs.length}
             hasEverRun={ws.hasEverRun}
             handleTriggerAgent={ws.handleTriggerAgent}
+            handleStopAgentRun={ws.handleStopAgentRun}
             fetchRunsAndLogs={ws.fetchRunsAndLogs}
             selectAgentRun={ws.selectAgentRun}
             setActiveTab={ws.setActiveTab}
@@ -160,6 +164,7 @@ export default function App() {
         handleCopyResume={ws.handleCopyResume}
         copied={ws.copied}
         handleSubmitApplication={ws.handleSubmitApplication}
+        handleUpdateApplication={ws.handleUpdateApplication}
       />
     </>
   );

@@ -68,7 +68,9 @@
 -   [x] Implement multi-user `/auth/register`, `/auth/login`, and `user_profile_id` data isolation.
 -   [x] Deploy frontend on Vercel (`vercel.json`), backend on Render Docker (`render.yaml`), DB on Neon PostgreSQL, and CVs on Cloudinary.
 -   [x] Enforce 3-layer validation pipeline (`validated_only=true`) with zero mock data (`mock_portal` disabled).
--   [x] Refactor UI with responsive left sidebar and dedicated `Dashboard` tab (`DashboardTab`).
+-   [x] Refactor UI with responsive left sidebar, dedicated `Dashboard` tab (`DashboardTab`), and full-screen split `AuthPage`.
+-   [x] Add dedicated minimal `AgentExecutionTab` with non-blocking background execution, live polling, and user `Stop` control.
+-   [x] Add job bookmarking (`saved_jobs`), application pipeline stages/notes (`INTERVIEWING`, `OFFER`, `REJECTED`), and authenticated password change.
 -   [x] Align Search Settings fields 1:1 with real/paid job APIs (`JSearch`, `SerpApi` Google Jobs, `Adzuna`, `Remotive`, `RemoteOK`, `Arbeitnow`, `JobSpy`) and expose Experience Level selector.
 
 ## Development rule

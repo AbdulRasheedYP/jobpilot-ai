@@ -5,7 +5,12 @@ import uuid
 from backend.app.core.config import settings
 from backend.app.core.security import get_password_hash, verify_password, create_access_token
 from backend.app.models.user_profile import UserProfile, JobPreference
-from backend.app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse
+from backend.app.schemas.auth import (
+    RegisterRequest,
+    LoginRequest,
+    TokenResponse,
+    ChangePasswordRequest,
+)
 
 
 def register_user(db: Session, payload: RegisterRequest) -> TokenResponse:
@@ -60,6 +65,29 @@ def register_user(db: Session, payload: RegisterRequest) -> TokenResponse:
     )
 
 
+def change_password(
+    db: Session,
+    user: UserProfile,
+    payload: ChangePasswordRequest,
+) -> dict:
+    """Verify current credentials and update hashed password for authenticated user."""
+    if not verify_password(payload.current_password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect.",
+        )
+
+    if payload.current_password == payload.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must differ from current password.",
+        )
+
+    user.hashed_password = get_password_hash(payload.new_password)
+    db.commit()
+    return {"message": "Password updated successfully."}
+
+
 def authenticate_user(db: Session, login_data: LoginRequest) -> TokenResponse:
     """Verify candidate credentials and issue a signed HS256 JWT token."""
     clean_email = login_data.email.strip().lower()
@@ -76,3 +104,26 @@ def authenticate_user(db: Session, login_data: LoginRequest) -> TokenResponse:
         token_type="bearer",
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
+
+
+def change_password(
+    db: Session,
+    user: UserProfile,
+    payload: ChangePasswordRequest,
+) -> dict:
+    """Verify current credentials and update hashed password for authenticated user."""
+    if not verify_password(payload.current_password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect.",
+        )
+
+    if payload.current_password == payload.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must differ from current password.",
+        )
+
+    user.hashed_password = get_password_hash(payload.new_password)
+    db.commit()
+    return {"message": "Password updated successfully."}

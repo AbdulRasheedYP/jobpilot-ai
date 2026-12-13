@@ -77,6 +77,8 @@ export function useJobPilotWorkspace(showToast) {
   const fileInputRef = useRef(null);
   const runTriggerLockRef = useRef(false);
   const runTriggerStartedAtRef = useRef(0);
+  const isRunningRef = useRef(false);
+  isRunningRef.current = isRunning;
   const [uploadingResume, setUploadingResume] = useState(false);
   const [selectedResume, setSelectedResume] = useState(null);
 
@@ -189,11 +191,26 @@ export function useJobPilotWorkspace(showToast) {
             if (!isCurrentRun) return;
           }
 
+          const prevWasRunning = isRunningRef.current;
+          const nowStatus = String(latestRun.status || '').toUpperCase();
+          const stillRunning = nowStatus === 'RUNNING';
+
           setActiveRun(latestRun);
           if (!runTriggerLockRef.current) {
-            setIsRunning(latestRun.status === 'RUNNING');
+            setIsRunning(stillRunning);
           }
           setAgentLogs(Array.isArray(latestRun.events) ? latestRun.events : []);
+
+          if (prevWasRunning && !stillRunning && !runTriggerLockRef.current) {
+            await Promise.all([fetchJobs(validatedOnly), fetchDashboard(true)]);
+            if (nowStatus === 'STOPPED') {
+              showToast('Agent cycle stopped by user.', 'warning');
+            } else if (nowStatus === 'FAILED') {
+              showToast(latestRun.error_summary || 'Validation run finished with errors.', 'error');
+            } else if (nowStatus === 'COMPLETED') {
+              showToast('Validation cycle finished! Verified matching jobs are ready.', 'success');
+            }
+          }
         }
       }
     } catch (e) {
@@ -504,7 +521,11 @@ export function useJobPilotWorkspace(showToast) {
     try {
       const res = await authFetch('/agent/run', {
         method: 'POST',
-        body: JSON.stringify({ run_type: 'FULL_CYCLE', limit: Number(prefForm.max_results) || 25 }),
+        body: JSON.stringify({
+          run_type: 'FULL_CYCLE',
+          limit: Number(prefForm.max_results) || 25,
+          background: true,
+        }),
       });
       const data = await res?.json().catch(() => ({}));
       runTriggerLockRef.current = false;
@@ -514,23 +535,43 @@ export function useJobPilotWorkspace(showToast) {
         if (Array.isArray(data.events)) {
           setAgentLogs(data.events);
         }
-        await Promise.all([fetchJobs(validatedOnly), fetchDashboard(), fetchRunsAndLogs()]);
-        if (data.status === 'FAILED') {
-          showToast(data.error_summary || 'Validation run finished with errors.', 'error');
+        if (data.status === 'RUNNING') {
+          setIsRunning(true);
         } else {
-          showToast('Validation cycle finished! Verified matching jobs are ready.', 'success');
+          setIsRunning(false);
+          await Promise.all([fetchJobs(validatedOnly), fetchDashboard(), fetchRunsAndLogs()]);
+          if (data.status === 'FAILED') {
+            showToast(data.error_summary || 'Validation run finished with errors.', 'error');
+          } else {
+            showToast('Validation cycle finished! Verified matching jobs are ready.', 'success');
+          }
         }
       } else {
+        setIsRunning(false);
         await fetchRunsAndLogs();
         showToast(data.detail || 'Failed to start agent cycle.', 'error');
         setActiveTab('agent');
       }
     } catch (e) {
       runTriggerLockRef.current = false;
-      showToast('Error triggering agent: ' + e.message, 'error');
-    } finally {
-      runTriggerLockRef.current = false;
       setIsRunning(false);
+      showToast('Error triggering agent: ' + e.message, 'error');
+    }
+  };
+
+  const handleStopAgentRun = async () => {
+    if (!activeRun?.id || activeRun.id === 'pending') return;
+    try {
+      const res = await authFetch(`/agent/runs/${activeRun.id}/stop`, { method: 'POST' });
+      if (res && res.ok) {
+        const updated = await res.json();
+        setActiveRun(updated);
+        setIsRunning(false);
+        showToast('Agent cycle stopped by user.', 'warning');
+        await Promise.all([fetchRunsAndLogs(), fetchJobs(validatedOnly), fetchDashboard(true)]);
+      }
+    } catch (e) {
+      showToast('Failed to stop cycle: ' + e.message, 'error');
     }
   };
 
@@ -617,6 +658,43 @@ export function useJobPilotWorkspace(showToast) {
     }
   };
 
+  const handleToggleBookmark = async (jobId) => {
+    try {
+      const res = await authFetch(`/jobs/${jobId}/bookmark`, { method: 'POST' });
+      if (res && res.ok) {
+        const data = await res.json();
+        setJobs((prev) =>
+          prev.map((j) => (j.id === jobId ? { ...j, is_saved: Boolean(data.is_saved) } : j))
+        );
+        showToast(data.is_saved ? 'Saved job to shortlist.' : 'Removed from saved jobs.', 'info');
+      }
+    } catch (e) {
+      showToast('Error updating bookmark: ' + e.message, 'error');
+    }
+  };
+
+  const handleUpdateApplication = async (appId, updates) => {
+    try {
+      const res = await authFetch(`/applications/${appId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(updates),
+      });
+      if (res && res.ok) {
+        const updated = await res.json();
+        setApplications((prev) => prev.map((a) => (a.id === appId ? updated : a)));
+        if (viewingApp?.id === appId) setViewingApp(updated);
+        fetchDashboard(true);
+        showToast('Application progress updated.', 'success');
+        return true;
+      }
+      const err = await res?.json().catch(() => ({}));
+      showToast(err?.detail || 'Failed to update application.', 'error');
+    } catch (e) {
+      showToast('Update error: ' + e.message, 'error');
+    }
+    return false;
+  };
+
   const handleDeleteApplication = async (appId) => {
     try {
       const res = await authFetch(`/applications/${appId}`, { method: 'DELETE' });
@@ -656,6 +734,27 @@ export function useJobPilotWorkspace(showToast) {
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
+  };
+
+  const handleChangePassword = async (currentPassword, newPassword) => {
+    try {
+      const res = await authFetch('/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({
+          current_password: currentPassword,
+          new_password: newPassword,
+        }),
+      });
+      const data = await res?.json().catch(() => ({}));
+      if (res && res.ok) {
+        showToast(data?.message || 'Password updated successfully.', 'success');
+        return true;
+      }
+      showToast(data?.detail || 'Failed to update password.', 'error');
+    } catch (e) {
+      showToast('Password update error: ' + e.message, 'error');
+    }
+    return false;
   };
 
   const stepStatus = {
@@ -719,6 +818,7 @@ export function useJobPilotWorkspace(showToast) {
     handleSaveProfile,
     handleSavePreferences,
     handleTriggerAgent,
+    handleStopAgentRun,
     handleSaveAndTriggerAgent,
     handleAddSkill,
     handleRemoveSkill,
@@ -735,8 +835,11 @@ export function useJobPilotWorkspace(showToast) {
     handleAddEducation,
     handleRemoveEducation,
     handleMarkApplied,
+    handleToggleBookmark,
+    handleUpdateApplication,
     handleDeleteApplication,
     handleSubmitApplication,
     handleCopyResume,
+    handleChangePassword,
   };
 }

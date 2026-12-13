@@ -59,9 +59,15 @@ class JobResponse(BaseModel):
     score_breakdown: Dict[str, float] = Field(default_factory=dict)
     validation_steps: List[Dict[str, Any]] = Field(default_factory=list)
     is_applied: bool = False
+    is_saved: bool = False
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class JobBookmarkResponse(BaseModel):
+    job_id: uuid.UUID
+    is_saved: bool
 
 
 class JobListResponse(BaseModel):

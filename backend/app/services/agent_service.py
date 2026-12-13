@@ -1,5 +1,6 @@
 import uuid
 import math
+import asyncio
 import logging
 from datetime import datetime, timezone
 from typing import Optional, List, Tuple, Dict, Any
@@ -437,6 +438,25 @@ async def _run_prepare_and_apply_stages(
         )
 
 
+_BACKGROUND_TASKS: set = set()
+
+
+def _is_run_stopped(db: Session, run: AgentRun) -> bool:
+    """Check fresh DB status so concurrent /stop calls halt remaining stages cleanly."""
+    try:
+        db.expire(run)
+        db.refresh(run)
+    except Exception:
+        return False
+    if run.status == AgentRunStatus.STOPPED:
+        if not run.finished_at:
+            run.finished_at = datetime.now(timezone.utc)
+            db.commit()
+        log_event(db, run.id, "STOPPED", "RUN_STOPPED", "Agent execution stopped by user.")
+        return True
+    return False
+
+
 async def execute_agent_cycle(
     db: Session,
     run_id: uuid.UUID,
@@ -461,12 +481,16 @@ async def execute_agent_cycle(
     discovery_executed = False
     try:
         if run_type in ["DISCOVERY", "FULL_CYCLE"]:
+            if _is_run_stopped(db, run):
+                return run
             discovery_executed = True
             priority_job_ids = await _run_discovery_stage(
                 db, run, user, pref, clean_roles, clean_locations, allowed_modes, cycle_limit
             )
 
         if run_type in ["MATCHING", "FULL_CYCLE"]:
+            if _is_run_stopped(db, run):
+                return run
             _run_matching_stage(
                 db,
                 run,
@@ -477,7 +501,12 @@ async def execute_agent_cycle(
             )
 
         if run_type == "APPLY" or (run_type == "FULL_CYCLE" and pref.auto_apply_enabled):
+            if _is_run_stopped(db, run):
+                return run
             await _run_prepare_and_apply_stages(db, run, user, pref, cycle_limit)
+
+        if _is_run_stopped(db, run):
+            return run
 
         run.status = AgentRunStatus.COMPLETED
         run.finished_at = datetime.now(timezone.utc)
@@ -488,6 +517,49 @@ async def execute_agent_cycle(
         logger.error(f"Agent run failed: {e}")
         _fail_run(db, run, f"Agent run encountered error: {e}", stage="ERROR")
 
+    return run
+
+
+async def _execute_cycle_background(
+    run_id: uuid.UUID,
+    user_id: uuid.UUID,
+    run_type: str,
+    limit: int,
+) -> None:
+    """Run agent pipeline in a dedicated DB session so HTTP triggers never time out."""
+    from backend.app.core.database import SessionLocal
+
+    bg_db = SessionLocal()
+    try:
+        user = bg_db.query(UserProfile).filter(UserProfile.id == user_id).first()
+        if not user:
+            return
+        await execute_agent_cycle(
+            db=bg_db,
+            run_id=run_id,
+            user=user,
+            run_type=run_type,
+            limit=limit,
+        )
+    except Exception as exc:
+        logger.error("Background agent execution error [run_id=%s]: %s", run_id, exc)
+    finally:
+        bg_db.close()
+
+
+def start_validated_run_background(
+    db: Session,
+    user: UserProfile,
+    run_type: str = "FULL_CYCLE",
+    limit: int = 25,
+) -> AgentRun:
+    """Validate search criteria synchronously, create the run, and execute asynchronously."""
+    pref = get_or_create_preferences(db, user.id)
+    validate_agent_search_criteria(pref)
+    run = create_agent_run(db=db, user=user)
+    task = asyncio.create_task(_execute_cycle_background(run.id, user.id, run_type, limit))
+    _BACKGROUND_TASKS.add(task)
+    task.add_done_callback(_BACKGROUND_TASKS.discard)
     return run
 
 

@@ -277,22 +277,40 @@ def update_application_answers(
     return app_record
 
 
+ALLOWED_PIPELINE_STAGES = {"APPLIED", "INTERVIEWING", "OFFER", "REJECTED", "WITHDRAWN"}
+
+
 def patch_application(
     db: Session,
     application_id: uuid.UUID,
     user_id: uuid.UUID,
     status_update: Optional[ApplicationStatus] = None,
+    pipeline_stage: Optional[str] = None,
     notes_update: Optional[str] = None,
     confirmation_evidence: Optional[dict] = None,
 ) -> Application:
-    """Manual status and interview/offer note updating by candidate."""
+    """Manual status, pipeline stage, and interview/offer note updating by candidate."""
     app_record = get_application_by_id(db, application_id, user_id)
     if status_update:
         app_record.status = status_update
     if notes_update is not None:
         app_record.notes = notes_update
     if confirmation_evidence is not None:
-        app_record.confirmation_evidence = confirmation_evidence
+        app_record.confirmation_evidence = dict(confirmation_evidence)
+    if pipeline_stage is not None:
+        normalized = pipeline_stage.strip().upper()
+        if normalized not in ALLOWED_PIPELINE_STAGES:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid pipeline_stage '{pipeline_stage}'. Allowed: {sorted(ALLOWED_PIPELINE_STAGES)}",
+            )
+        evidence = dict(app_record.confirmation_evidence or {})
+        evidence["pipeline_stage"] = normalized
+        app_record.confirmation_evidence = evidence
+        if normalized == "WITHDRAWN":
+            app_record.status = ApplicationStatus.WITHDRAWN
+        elif app_record.status not in (ApplicationStatus.APPLIED_CONFIRMED, ApplicationStatus.WITHDRAWN):
+            app_record.status = ApplicationStatus.APPLIED_CONFIRMED
 
     db.commit()
     db.refresh(app_record)

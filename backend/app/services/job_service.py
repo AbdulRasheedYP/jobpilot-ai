@@ -7,6 +7,7 @@ from sqlalchemy import or_, desc, func, and_
 from fastapi import HTTPException, status
 from backend.app.models.job import Job, JobSource, Company
 from backend.app.models.job_match import JobMatch
+from backend.app.models.saved_job import SavedJob
 from backend.app.models.application import Application
 from backend.app.models.user_profile import UserProfile
 from backend.app.schemas.job import JobSourceCreate, JobSourceUpdate, JobSyncResponse
@@ -443,8 +444,9 @@ def _attach_user_match_context(
     job_item: Job,
     match_item: Optional[JobMatch],
     app_item: Optional[Application],
+    saved_item: Optional[SavedJob] = None,
 ) -> Job:
-    """Attach transient match evaluation and application state onto a Job instance."""
+    """Attach transient match evaluation, application, and bookmark state onto a Job instance."""
     job_item.match_score = match_item.overall_score if match_item else 0.0
     job_item.eligibility_passed = match_item.eligibility_passed if match_item else None
     job_item.decision_reasons = match_item.decision_reasons if match_item else []
@@ -456,6 +458,7 @@ def _attach_user_match_context(
         if match_item else []
     )
     job_item.is_applied = bool(app_item)
+    job_item.is_saved = bool(saved_item)
     return job_item
 
 
@@ -472,6 +475,7 @@ def list_jobs(
     min_score: Optional[float] = None,
     posted_within_days: Optional[int] = None,
     validated_only: bool = False,
+    saved_only: bool = False,
     sort_by: str = "match_score",
 ) -> Tuple[List[Job], int, int]:
     """
@@ -481,13 +485,17 @@ def list_jobs(
     """
     if user:
         q = (
-            db.query(Job, JobMatch, Application)
+            db.query(Job, JobMatch, Application, SavedJob)
             .options(joinedload(Job.source))
             .join(JobSource, JobSource.id == Job.source_id)
             .outerjoin(JobMatch, and_(JobMatch.job_id == Job.id, JobMatch.user_profile_id == user.id))
             .outerjoin(Application, and_(Application.job_id == Job.id, Application.user_profile_id == user.id))
+            .outerjoin(SavedJob, and_(SavedJob.job_id == Job.id, SavedJob.user_profile_id == user.id))
             .filter(Job.is_active == True)
         )
+
+        if saved_only:
+            q = q.filter(SavedJob.id.isnot(None))
 
         if validated_only:
             from backend.app.services.preference_service import get_or_create_preferences
@@ -520,7 +528,10 @@ def list_jobs(
             q = q.order_by(desc(Job.created_at))
 
         results = q.offset(offset).limit(size).all()
-        items = [_attach_user_match_context(job_item, match_item, app_item) for job_item, match_item, app_item in results]
+        items = [
+            _attach_user_match_context(job_item, match_item, app_item, saved_item)
+            for job_item, match_item, app_item, saved_item in results
+        ]
         return items, total, pages
 
     q = db.query(Job).options(joinedload(Job.source)).filter(Job.is_active == True)
@@ -538,7 +549,7 @@ def list_jobs(
     offset = (page - 1) * size
     items = q.order_by(desc(Job.created_at)).offset(offset).limit(size).all()
     for job in items:
-        _attach_user_match_context(job, None, None)
+        _attach_user_match_context(job, None, None, None)
 
     return items, total, pages
 
@@ -553,5 +564,37 @@ def get_job_by_id(db: Session, job_id: uuid.UUID, user: Optional[UserProfile] = 
     if user:
         match = db.query(JobMatch).filter(JobMatch.job_id == job_id, JobMatch.user_profile_id == user.id).first()
         app = db.query(Application).filter(Application.job_id == job_id, Application.user_profile_id == user.id).first()
-        return _attach_user_match_context(job, match, app)
-    return _attach_user_match_context(job, None, None)
+        saved = db.query(SavedJob).filter(SavedJob.job_id == job_id, SavedJob.user_profile_id == user.id).first()
+        return _attach_user_match_context(job, match, app, saved)
+    return _attach_user_match_context(job, None, None, None)
+
+
+def set_job_bookmark(
+    db: Session,
+    user: UserProfile,
+    job_id: uuid.UUID,
+    saved: Optional[bool] = None,
+) -> bool:
+    """Save or unsave a job bookmark for the authenticated user."""
+    job = db.query(Job).filter(Job.id == job_id).first()
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job listing not found",
+        )
+
+    existing = (
+        db.query(SavedJob)
+        .filter(SavedJob.job_id == job_id, SavedJob.user_profile_id == user.id)
+        .first()
+    )
+    target_state = (not bool(existing)) if saved is None else bool(saved)
+
+    if target_state and not existing:
+        db.add(SavedJob(id=uuid.uuid4(), job_id=job_id, user_profile_id=user.id))
+        db.commit()
+    elif not target_state and existing:
+        db.delete(existing)
+        db.commit()
+
+    return target_state

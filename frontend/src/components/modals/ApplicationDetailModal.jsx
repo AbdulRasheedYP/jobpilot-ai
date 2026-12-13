@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Globe,
   Building,
@@ -9,7 +9,16 @@ import {
   Copy,
   ShieldCheck,
   Send,
+  Save,
 } from 'lucide-react';
+
+const STAGE_OPTIONS = [
+  { id: 'APPLIED', label: 'Applied' },
+  { id: 'INTERVIEWING', label: 'Interviewing' },
+  { id: 'OFFER', label: 'Offer' },
+  { id: 'REJECTED', label: 'Rejected' },
+  { id: 'WITHDRAWN', label: 'Withdrawn' },
+];
 
 export default function ApplicationDetailModal({
   viewingApp,
@@ -21,7 +30,18 @@ export default function ApplicationDetailModal({
   handleCopyResume,
   copied,
   handleSubmitApplication,
+  handleUpdateApplication,
 }) {
+  const [stageDraft, setStageDraft] = useState('APPLIED');
+  const [notesDraft, setNotesDraft] = useState('');
+  const [savingNotes, setSavingNotes] = useState(false);
+
+  useEffect(() => {
+    if (!viewingApp) return;
+    setStageDraft(String(viewingApp.pipeline_stage || 'APPLIED').toUpperCase());
+    setNotesDraft(viewingApp.notes || '');
+  }, [viewingApp]);
+
   useEffect(() => {
     if (!viewingApp) return undefined;
     const handleKeyDown = (e) => {
@@ -32,6 +52,16 @@ export default function ApplicationDetailModal({
   }, [viewingApp, setViewingApp]);
 
   if (!viewingApp) return null;
+
+  const onSaveStageAndNotes = async () => {
+    if (!handleUpdateApplication) return;
+    setSavingNotes(true);
+    await handleUpdateApplication(viewingApp.id, {
+      pipeline_stage: stageDraft,
+      notes: notesDraft,
+    });
+    setSavingNotes(false);
+  };
 
   return (
     <div
@@ -86,6 +116,7 @@ export default function ApplicationDetailModal({
             </p>
           </div>
           <button
+            type="button"
             onClick={() => setViewingApp(null)}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
           >
@@ -96,6 +127,18 @@ export default function ApplicationDetailModal({
         {/* Modal Subtabs */}
         <div className="flex border-b border-slate-200 bg-white px-6">
           <button
+            type="button"
+            onClick={() => setModalTab('notes')}
+            className={`py-3 px-4 border-b-2 font-semibold text-xs transition-colors cursor-pointer ${
+              modalTab === 'notes'
+                ? 'border-emerald-600 text-emerald-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            Stage &amp; Notes
+          </button>
+          <button
+            type="button"
             onClick={() => setModalTab('resume')}
             className={`py-3 px-4 border-b-2 font-semibold text-xs transition-colors cursor-pointer ${
               modalTab === 'resume'
@@ -106,6 +149,7 @@ export default function ApplicationDetailModal({
             Attached Uploaded CV
           </button>
           <button
+            type="button"
             onClick={() => setModalTab('answers')}
             className={`py-3 px-4 border-b-2 font-semibold text-xs transition-colors cursor-pointer ${
               modalTab === 'answers'
@@ -113,12 +157,61 @@ export default function ApplicationDetailModal({
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            Screening Q&A ({viewingApp.answers?.length || 0})
+            Screening Q&amp;A ({viewingApp.answers?.length || 0})
           </button>
         </div>
 
         {/* Modal Body */}
         <div className="p-6 overflow-y-auto flex-1 bg-slate-50/40">
+          {modalTab === 'notes' && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-700 block">Pipeline Stage</label>
+                <div className="flex flex-wrap gap-2">
+                  {STAGE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setStageDraft(opt.id)}
+                      className={`px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
+                        stageDraft === opt.id
+                          ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
+                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-700 block">
+                  Interview &amp; Follow-up Notes
+                </label>
+                <textarea
+                  rows={5}
+                  value={notesDraft}
+                  onChange={(e) => setNotesDraft(e.target.value)}
+                  placeholder="Add recruiter name, interview date, salary discussion, or follow-up reminders..."
+                  className="w-full p-3.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              {handleUpdateApplication && (
+                <button
+                  type="button"
+                  disabled={savingNotes}
+                  onClick={onSaveStageAndNotes}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs rounded-xl inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{savingNotes ? 'Saving...' : 'Save Stage & Notes'}</span>
+                </button>
+              )}
+            </div>
+          )}
+
           {modalTab === 'resume' && (
             <div className="space-y-4">
               {/* Attached File Banner */}
@@ -141,9 +234,10 @@ export default function ApplicationDetailModal({
 
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                  CV Details & Verified Facts
+                  CV Details &amp; Verified Facts
                 </span>
                 <button
+                  type="button"
                   onClick={() => handleCopyResume(viewingApp.tailored_resume_text)}
                   className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
@@ -190,6 +284,7 @@ export default function ApplicationDetailModal({
           </span>
           <div className="flex items-center space-x-2">
             <button
+              type="button"
               onClick={() => setViewingApp(null)}
               className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
             >
@@ -197,6 +292,7 @@ export default function ApplicationDetailModal({
             </button>
             {(viewingApp.status === 'READY' || viewingApp.status === 'PREPARED') && (
               <button
+                type="button"
                 onClick={() => handleSubmitApplication(viewingApp.id)}
                 className="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
               >
