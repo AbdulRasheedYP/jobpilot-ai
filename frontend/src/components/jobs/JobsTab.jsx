@@ -47,7 +47,7 @@ export default function JobsTab({
         <div>
           <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-emerald-600" />
-            <span>Step 3: Validated Real Jobs ({filteredJobs.length})</span>
+            <span>Step 4: Validated Real Jobs ({filteredJobs.length})</span>
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Pre-screened against your Search Fields, Profile Eligibility, CV Skills, and Verified Official Links.

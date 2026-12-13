@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Sliders, RefreshCw, Save, Play, AlertCircle, Clock } from 'lucide-react';
 import RoleSelectorSection from './RoleSelectorSection';
 import LocationSelectorSection from './LocationSelectorSection';
-import AgentAuditLog from './AgentAuditLog';
 
 const WORK_MODE_OPTIONS = [
   { id: 'all', label: 'All (Remote & On-site)', modes: ['remote', 'onsite'] },
@@ -32,10 +31,6 @@ export default function AgentSettingsTab({
   handleSaveAndTriggerAgent,
   savingProfile,
   isRunning,
-  activeRun,
-  agentLogs,
-  fetchRunsAndLogs,
-  setActiveTab,
   handleAddRole,
   handleRemoveRole,
   handleSelectRoleOption,
@@ -321,14 +316,6 @@ export default function AgentSettingsTab({
           </div>
         </div>
       </div>
-
-      <AgentAuditLog
-        isRunning={isRunning}
-        activeRun={activeRun}
-        agentLogs={agentLogs}
-        fetchRunsAndLogs={fetchRunsAndLogs}
-        setActiveTab={setActiveTab}
-      />
     </div>
   );
 }

@@ -66,6 +66,7 @@ export function useJobPilotWorkspace(showToast) {
 
   const [kpis, setKpis] = useState(INITIAL_KPIS);
   const [activeRun, setActiveRun] = useState(null);
+  const [runHistory, setRunHistory] = useState([]);
   const [hasEverRun, setHasEverRun] = useState(false);
   const [agentLogs, setAgentLogs] = useState([]);
   const [jobs, setJobs] = useState([]);
@@ -74,6 +75,8 @@ export function useJobPilotWorkspace(showToast) {
   const [resumes, setResumes] = useState([]);
 
   const fileInputRef = useRef(null);
+  const runTriggerLockRef = useRef(false);
+  const runTriggerStartedAtRef = useRef(0);
   const [uploadingResume, setUploadingResume] = useState(false);
   const [selectedResume, setSelectedResume] = useState(null);
 
@@ -89,8 +92,12 @@ export function useJobPilotWorkspace(showToast) {
   const [metaOptions, setMetaOptions] = useState(INITIAL_META_OPTIONS);
 
   const resetWorkspaceState = () => {
+    runTriggerLockRef.current = false;
+    runTriggerStartedAtRef.current = 0;
+    setIsRunning(false);
     setUser(null);
     setActiveRun(null);
+    setRunHistory([]);
     setHasEverRun(false);
     setAgentLogs([]);
     setJobs([]);
@@ -167,19 +174,37 @@ export function useJobPilotWorkspace(showToast) {
       if (res && res.ok) {
         const data = await res.json();
         const runsList = data.items || [];
-        setHasEverRun(runsList.length > 0);
+        setRunHistory(runsList);
         if (runsList.length > 0) {
+          setHasEverRun(true);
           const latestRun = runsList[0];
-          setActiveRun(latestRun);
-          setIsRunning(latestRun.status === 'RUNNING');
-          if (latestRun.events && latestRun.events.length > 0) {
-            setAgentLogs(latestRun.events);
+          const latestStartedMs = latestRun.started_at ? new Date(latestRun.started_at).getTime() : 0;
+
+          // While an HTTP trigger call is still launching on the server, avoid
+          // replacing our live optimistic RUNNING state with the previous run.
+          if (runTriggerLockRef.current) {
+            const isCurrentRun =
+              latestRun.status === 'RUNNING' ||
+              (latestStartedMs && latestStartedMs >= runTriggerStartedAtRef.current - 5000);
+            if (!isCurrentRun) return;
           }
+
+          setActiveRun(latestRun);
+          if (!runTriggerLockRef.current) {
+            setIsRunning(latestRun.status === 'RUNNING');
+          }
+          setAgentLogs(Array.isArray(latestRun.events) ? latestRun.events : []);
         }
       }
     } catch (e) {
       console.error('Fetch runs error:', e);
     }
+  };
+
+  const selectAgentRun = (run) => {
+    if (!run || isRunning) return;
+    setActiveRun(run);
+    setAgentLogs(Array.isArray(run.events) ? run.events : []);
   };
 
   const fetchJobs = async (onlyValidated = validatedOnly) => {
@@ -321,8 +346,20 @@ export function useJobPilotWorkspace(showToast) {
       fetchPreferences();
       fetchRunsAndLogs();
       fetchMetaOptions();
+    } else if (activeTab === 'execution') {
+      fetchRunsAndLogs();
+      if (hasEverRun) fetchDashboard(true);
     }
   }, [activeTab, isAuthenticated]);
+
+  // Live poll run stage events while an agent pipeline cycle is executing
+  useEffect(() => {
+    if (!isAuthenticated || !isRunning) return undefined;
+    const timer = setInterval(() => {
+      fetchRunsAndLogs();
+    }, 1200);
+    return () => clearInterval(timer);
+  }, [isAuthenticated, isRunning]);
 
   const handleUploadCV = async (e) => {
     const file = e.target.files?.[0];
@@ -448,7 +485,21 @@ export function useJobPilotWorkspace(showToast) {
   };
 
   const handleTriggerAgent = async () => {
+    if (runTriggerLockRef.current || isRunning) return;
+    runTriggerLockRef.current = true;
+    runTriggerStartedAtRef.current = Date.now();
     setIsRunning(true);
+    setAgentLogs([]);
+    setActiveRun({
+      id: 'pending',
+      status: 'RUNNING',
+      started_at: new Date().toISOString(),
+      jobs_discovered: 0,
+      jobs_matched: 0,
+      applications_prepared: 0,
+      events: [],
+    });
+    setActiveTab('execution');
     showToast('Scanning live job APIs & running 3-layer validation...', 'info');
     try {
       const res = await authFetch('/agent/run', {
@@ -456,18 +507,29 @@ export function useJobPilotWorkspace(showToast) {
         body: JSON.stringify({ run_type: 'FULL_CYCLE', limit: Number(prefForm.max_results) || 25 }),
       });
       const data = await res?.json().catch(() => ({}));
+      runTriggerLockRef.current = false;
       if (res && res.ok) {
         setHasEverRun(true);
+        setActiveRun(data);
+        if (Array.isArray(data.events)) {
+          setAgentLogs(data.events);
+        }
         await Promise.all([fetchJobs(validatedOnly), fetchDashboard(), fetchRunsAndLogs()]);
-        showToast('Validation cycle finished! Verified matching jobs are listed.', 'success');
-        setActiveTab('jobs');
+        if (data.status === 'FAILED') {
+          showToast(data.error_summary || 'Validation run finished with errors.', 'error');
+        } else {
+          showToast('Validation cycle finished! Verified matching jobs are ready.', 'success');
+        }
       } else {
+        await fetchRunsAndLogs();
         showToast(data.detail || 'Failed to start agent cycle.', 'error');
         setActiveTab('agent');
       }
     } catch (e) {
+      runTriggerLockRef.current = false;
       showToast('Error triggering agent: ' + e.message, 'error');
     } finally {
+      runTriggerLockRef.current = false;
       setIsRunning(false);
     }
   };
@@ -620,8 +682,10 @@ export function useJobPilotWorkspace(showToast) {
     copied,
     kpis,
     activeRun,
+    runHistory,
     hasEverRun,
     agentLogs,
+    selectAgentRun,
     jobs,
     applications,
     profile,
@@ -654,6 +718,7 @@ export function useJobPilotWorkspace(showToast) {
     handleUploadCV,
     handleSaveProfile,
     handleSavePreferences,
+    handleTriggerAgent,
     handleSaveAndTriggerAgent,
     handleAddSkill,
     handleRemoveSkill,

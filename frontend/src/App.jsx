@@ -9,6 +9,7 @@ import JobsTab from './components/jobs/JobsTab';
 import ApplicationsTab from './components/applications/ApplicationsTab';
 import ProfileTab from './components/profile/ProfileTab';
 import AgentSettingsTab from './components/agent/AgentSettingsTab';
+import AgentExecutionTab from './components/agent/AgentExecutionTab';
 import ApplicationDetailModal from './components/modals/ApplicationDetailModal';
 
 export default function App() {
@@ -119,10 +120,6 @@ export default function App() {
             handleSaveAndTriggerAgent={ws.handleSaveAndTriggerAgent}
             savingProfile={ws.savingProfile}
             isRunning={ws.isRunning}
-            activeRun={ws.activeRun}
-            agentLogs={ws.agentLogs}
-            fetchRunsAndLogs={ws.fetchRunsAndLogs}
-            setActiveTab={ws.setActiveTab}
             handleAddRole={ws.handleAddRole}
             handleRemoveRole={ws.handleRemoveRole}
             handleSelectRoleOption={ws.handleSelectRoleOption}
@@ -134,6 +131,21 @@ export default function App() {
             newLocationInput={ws.newLocationInput}
             setNewLocationInput={ws.setNewLocationInput}
             handleToggleWorkMode={ws.handleToggleWorkMode}
+          />
+        )}
+
+        {ws.activeTab === 'execution' && (
+          <AgentExecutionTab
+            isRunning={ws.isRunning}
+            activeRun={ws.activeRun}
+            runHistory={ws.runHistory}
+            agentLogs={ws.agentLogs}
+            jobsCount={ws.jobs.length}
+            hasEverRun={ws.hasEverRun}
+            handleTriggerAgent={ws.handleTriggerAgent}
+            fetchRunsAndLogs={ws.fetchRunsAndLogs}
+            selectAgentRun={ws.selectAgentRun}
+            setActiveTab={ws.setActiveTab}
           />
         )}
       </Navbar>

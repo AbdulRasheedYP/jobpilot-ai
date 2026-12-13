@@ -15,7 +15,7 @@ export default function ApplicationsTab({
     <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Step 4: Applications Tracker</h2>
+          <h2 className="text-lg font-bold text-slate-900">Step 5: Applications Tracker</h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Track every company link you applied to, along with your CV snapshot and verification status.
           </p>
@@ -144,7 +144,7 @@ export default function ApplicationsTab({
                       onClick={() => setActiveTab('jobs')}
                       className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl cursor-pointer transition-colors shadow-sm"
                     >
-                      Go to Step 3: Validated Jobs
+                      Go to Step 4: Validated Jobs
                     </button>
                   )}
                 </td>

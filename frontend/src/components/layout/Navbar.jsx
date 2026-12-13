@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Activity,
   Bot,
   RefreshCw,
   ShieldCheck,
@@ -18,8 +19,9 @@ const MENU_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'profile', label: '1. CV & Profile', icon: UserCheck, stepKey: 'hasProfile' },
   { id: 'agent', label: '2. Search & Rules', icon: Sliders, stepKey: 'hasSearch' },
-  { id: 'jobs', label: '3. Validated Jobs', icon: Briefcase, countKey: 'jobsCount' },
-  { id: 'applications', label: '4. Applications', icon: CheckCircle2, countKey: 'appsCount' },
+  { id: 'execution', label: '3. Agent Execution', icon: Activity, runItem: true, stepKey: 'hasJobs' },
+  { id: 'jobs', label: '4. Validated Jobs', icon: Briefcase, countKey: 'jobsCount' },
+  { id: 'applications', label: '5. Applications', icon: CheckCircle2, countKey: 'appsCount' },
 ];
 
 export default function Navbar({
@@ -116,7 +118,16 @@ export default function Navbar({
                   <span className="truncate">{item.label}</span>
                 </span>
 
-                {count !== null && count !== undefined ? (
+                {item.runItem && isRunning ? (
+                  <span
+                    className={`text-[10px] px-2 py-0.5 rounded-full font-bold flex items-center gap-1 ${
+                      active ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-700'
+                    }`}
+                  >
+                    <RefreshCw className="w-2.5 h-2.5 animate-spin" />
+                    <span>Live</span>
+                  </span>
+                ) : count !== null && count !== undefined ? (
                   <span
                     className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
                       active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
@@ -199,10 +210,15 @@ export default function Navbar({
 
           <div className="flex items-center gap-2.5">
             {isRunning && (
-              <div className="flex items-center gap-1.5 text-xs px-3 py-1 rounded-full border bg-emerald-50 border-emerald-200 text-emerald-800">
+              <button
+                type="button"
+                onClick={() => handleSelectTab('execution')}
+                className="flex items-center gap-1.5 text-xs px-3 py-1 rounded-full border bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-800 cursor-pointer transition-colors"
+                title="Open live agent execution progress"
+              >
                 <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-600" />
                 <span className="font-semibold hidden sm:inline">Validating Live Jobs...</span>
-              </div>
+              </button>
             )}
             <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full font-semibold">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
