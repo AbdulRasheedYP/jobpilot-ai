@@ -23,7 +23,7 @@ export default function App() {
           onAuthSuccess={() => {
             ws.resetWorkspaceState();
             ws.setIsAuthenticated(true);
-            ws.setActiveTab('overview');
+            ws.setActiveTab('dashboard');
           }}
         />
       </>
@@ -46,7 +46,7 @@ export default function App() {
           appsCount: ws.applications.length,
         }}
       >
-        {ws.activeTab === 'overview' && (
+        {ws.activeTab === 'dashboard' && (
           <DashboardTab
             kpis={ws.kpis}
             jobs={ws.jobs}

@@ -44,8 +44,9 @@ verification and an application history.
 
 ### 3.1 Target user
 
-One individual candidate accessing their personal hosted instance via web
-browser (desktop or mobile) on their self-hosted Ubuntu Cloud VPS.
+Registered candidates accessing isolated SaaS workspaces via web browser
+(desktop or mobile), each with their own verified CV, profile, search
+preferences, validated matches, and application history.
 
 ### 3.2 Geography
 

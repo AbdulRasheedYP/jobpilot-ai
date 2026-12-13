@@ -52,7 +52,7 @@ const INITIAL_META_OPTIONS = {
  */
 export function useJobPilotWorkspace(showToast) {
   const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAuthToken()));
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState('dashboard');
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
@@ -106,7 +106,7 @@ export function useJobPilotWorkspace(showToast) {
     clearAuthSession();
     resetWorkspaceState();
     setIsAuthenticated(false);
-    setActiveTab('overview');
+    setActiveTab('dashboard');
   };
 
   const fetchMetaOptions = async () => {
@@ -303,7 +303,7 @@ export function useJobPilotWorkspace(showToast) {
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    if (activeTab === 'overview') {
+    if (activeTab === 'dashboard') {
       fetchDashboard(true);
       if (hasEverRun) fetchJobs(validatedOnly);
     } else if (activeTab === 'jobs') {

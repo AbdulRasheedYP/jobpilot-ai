@@ -1,134 +1,56 @@
 # JobPilot AI --- System Architecture & Design
 
-**Version:** 2.0 (SaaS Cloud Architecture)  
+**Version:** 3.0 (SaaS Production Architecture)  
 **Status:** Active  
-**Related Documents:** [MVP.md](file:///home/rasheed/Documents/jobpilot-ai/docs/MVP.md), [AGENT_WORKFLOW.md](file:///home/rasheed/Documents/jobpilot-ai/docs/AGENT_WORKFLOW.md), [DECISION_ENGINE.md](file:///home/rasheed/Documents/jobpilot-ai/docs/DECISION_ENGINE.md), [DATABASE.md](file:///home/rasheed/Documents/jobpilot-ai/docs/DATABASE.md), [API_SPECIFICATION.md](file:///home/rasheed/Documents/jobpilot-ai/docs/API_SPECIFICATION.md)
+**Related Documents:** [MVP.md](file:///home/rasheed/Documents/jobpilot-ai/docs/MVP.md), [DECISION_ENGINE.md](file:///home/rasheed/Documents/jobpilot-ai/docs/DECISION_ENGINE.md), [DATABASE.md](file:///home/rasheed/Documents/jobpilot-ai/docs/DATABASE.md), [API_SPECIFICATION.md](file:///home/rasheed/Documents/jobpilot-ai/docs/API_SPECIFICATION.md)
 
 ---
 
-## 1. Architecture Overview
+## 1. Architectural Pattern
 
-JobPilot AI is architected as a **multi-tenant modular monolith SaaS** with clean separation between the React sidebar UI, FastAPI REST layer, deterministic 3-layer validation engine, real job API adapters, and cloud persistence.
+JobPilot AI is built as a **multi-tenant modular monolith**. Core business logic, data validation, and external integrations live behind explicit service and adapter boundaries so individual layers can be tested, swapped, or scaled independently.
 
-```text
-┌─────────────────────────────────────────────────────────────────────────┐
-│                React + JavaScript SPA (Vercel / Vite)                   │
-│  [Auth]  [Dashboard]  [Profile & CV]  [Search Settings]  [Jobs]  [Apps] │
-└────────────────────────────────────┬────────────────────────────────────┘
-                                     │ HTTPS REST API (JSON + Bearer JWT)
-                                     ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│                  FastAPI Backend Server (Render Docker)                 │
-│  ┌───────────────────────┐  ┌────────────────────────────────────────┐  │
-│  │   API Routers (/v1)   │  │    Pydantic v2 Request/Response Schemas│  │
-│  │  (/auth, /profile,    │  └──────────────────┬─────────────────────┘  │
-│  │   /resumes, /jobs,    │                     │ Validates              │
-│  │   /preferences, /meta,│  ┌──────────────────▼─────────────────────┐  │
-│  │   /matches, /agent)   │  │   Deterministic Python Services        │  │
-│  └───────────┬───────────┘  │  - CV Extractor & Fact Validator       │  │
-│              │              │  - Canonical URL Check & Deduplication │  │
-│              ▼              │  - 3-Layer Matching Engine             │  │
-│  ┌───────────────────────┐  │  - Lookup Taxonomy & Storage Service   │  │
-│  │ Agent Cycle Runner    │  └──────────────────┬─────────────────────┘  │
-│  │ (Sync -> Eval -> Prep)│                     │                        │
-│  └───────────┬───────────┘                     ▼                        │
-│              │              ┌────────────────────────────────────────┐  │
-│  ┌───────────▼───────────┐  │ Real Job Source & Automation Adapters  │  │
-│  │ LLM Provider Layer    │  │  - JSearch (RapidAPI), SerpApi, Adzuna │  │
-│  │ (Gemini/Groq/Ollama)  │  │  - Remotive, RemoteOK, Arbeitnow,      │  │
-│  │                       │  │    JobSpy (live_aggregator)            │  │
-│  └───────────────────────┘  │  - PortalAdapter (Playwright)          │  │
-│                             └────────────────────────────────────────┘  │
-└──────────────────────────┬───────────────────────────┬──────────────────┘
-                           │ SQLAlchemy 2.0 ORM        │ Raw Asset Upload
-                           ▼                           ▼
-┌────────────────────────────────────┐   ┌────────────────────────────────┐
-│ Neon Serverless PostgreSQL         │   │ Cloudinary Raw CV Storage      │
-│ (Profiles, Resumes, Jobs, Matches, │   │ (+ Local ./storage fallback)   │
-│  Applications, Lookups, Audit Logs)│   └────────────────────────────────┘
-└────────────────────────────────────┘
+```mermaid
+flowchart TB
+    Client["React 18 SPA (Vercel)<br/>Hooks + Feature Components"]
+    Gateway["FastAPI Gateway (Render Docker)<br/>Auth • CSRF • Tracing • Pydantic v2"]
+    Services["Domain Services<br/>Matching Engine • CV Extractor • Agent Runner"]
+    Adapters["Adapter Layer<br/>JSearch • SerpApi • Adzuna • Remotive • RemoteOK • Arbeitnow"]
+    Data[("Neon PostgreSQL<br/>(SQLAlchemy + Alembic)")]
+    Cloud[("Cloudinary Storage<br/>(Raw CV Files)")]
+
+    Client -->|"HTTPS JSON + Bearer JWT"| Gateway
+    Gateway --> Services
+    Services --> Adapters
+    Services --> Data
+    Services --> Cloud
 ```
 
 ---
 
-## 2. Directory Structure
+## 2. Layer Responsibilities
 
-```text
-jobpilot-ai/
-├── README.md
-├── .gitignore
-├── .env.example
-├── render.yaml                     # Render Docker Blueprint
-├── vercel.json                     # Vercel SPA rewrite & build config
-├── Dockerfile                      # Root container image
-├── docker-compose.yml              # Local PostgreSQL & Redis stack
-├── docs/                           # Architecture, API, DB & Decision specs
-│
-├── backend/                        # FastAPI Backend & Agent Service
-│   ├── alembic/                    # Database migrations
-│   ├── alembic.ini
-│   ├── Dockerfile                  # Backend production Docker image
-│   ├── requirements.txt            # Python dependencies
-│   ├── app/
-│   │   ├── main.py                 # FastAPI entrypoint & lifespan seeding
-│   │   ├── api/
-│   │   │   ├── deps.py             # get_db & multi-user JWT get_current_user
-│   │   │   └── v1/endpoints/       # agent, applications, auth, jobs, matches, meta, mock_portal, preferences, profile, resumes, sources
-│   │   ├── core/
-│   │   │   ├── config.py           # Pydantic BaseSettings (.env vars)
-│   │   │   ├── database.py         # Neon PostgreSQL + resilient SQLite fallback (connect_timeout=15)
-│   │   │   └── security.py         # Passlib/Bcrypt hashing & HS256 JWT
-│   │   ├── models/                 # SQLAlchemy 2.0 ORM models (UserProfile, JobPreference, Resume, JobSource, Job, JobMatch, Application, AgentRun, MasterLookup)
-│   │   ├── schemas/                # Pydantic v2 schemas
-│   │   ├── services/               # agent_service, matching_engine, job_service, lookup_service, storage_service, cv_extractor, cv_tailor, answer_engine, llm_provider
-│   │   ├── adapters/
-│   │   │   ├── automation/         # portal_adapter.py
-│   │   │   └── sources/            # base.py, jsearch.py, serpapi_jobs.py, adzuna.py, remotive.py, remoteok.py, arbeitnow.py, live_aggregator.py, mock_portal.py
-│   │   └── workers/                # Celery app & tasks
-│   └── tests/                      # 19 pytest modules (68 tests)
-│
-└── frontend/                       # React 18 + JavaScript + Vite + Tailwind CSS
-    ├── package.json
-    ├── vite.config.js
-    └── src/
-        ├── main.jsx
-        ├── App.jsx                 # Clean SaaS shell
-        ├── api/client.js           # Axios client with Bearer JWT interceptor
-        ├── hooks/                  # useJobPilotWorkspace.js, useToast.js
-        └── components/
-            ├── agent/AgentSettingsTab.jsx
-            ├── applications/ApplicationsTab.jsx
-            ├── auth/AuthPage.jsx
-            ├── dashboard/DashboardTab.jsx
-            ├── jobs/JobsTab.jsx
-            ├── layout/             # Navbar.jsx (responsive sidebar), ErrorBoundary.jsx, Toast.jsx
-            ├── modals/ApplicationDetailModal.jsx
-            └── profile/ProfileTab.jsx
-```
+| Layer | Location | Responsibility |
+|---|---|---|
+| **Presentation (SPA)** | `frontend/src/components/`, `frontend/src/hooks/` | State orchestration via `useJobPilotWorkspace`, API client interceptor (`client.js`), and modular feature tabs (`dashboard`, `profile`, `agent`, `jobs`, `applications`). |
+| **API & Security Boundary** | `backend/app/api/v1/endpoints/`, `backend/app/main.py` | Request schema validation (Pydantic v2), HS256 JWT user resolution (`get_current_user`), CSRF origin verification, structured error handling, and `X-Request-ID` / `X-Process-Time-Ms` headers. |
+| **Domain Services** | `backend/app/services/` | Deterministic 3-layer job validation (`matching_engine.py`), CV fact extraction & confirmation (`cv_extractor.py`), ATS tailoring (`cv_tailor.py`), dynamic taxonomy (`lookup_service.py`), and cloud/local asset storage (`storage_service.py`). |
+| **External Adapters** | `backend/app/adapters/sources/` | Uniform `JobSourceAdapter` contract converting heterogeneous real/paid job API payloads into normalized `NormalizedJob` objects with strict `is_valid_external_job_url` enforcement. |
+| **Persistence** | `backend/app/models/`, `backend/alembic/` | Relational + `JSONB` multi-tenant storage on Neon PostgreSQL (`user_profile_id` row scoping), versioned Alembic migrations (`0001`, `0002`), and automatic SQLite fallback for local/offline tests. |
 
 ---
 
-## 3. Technology Stack Breakdown
+## 3. Core Design Decisions
 
-| Layer | Technology | Primary Role |
-| :--- | :--- | :--- |
-| **Frontend** | React 18 (JavaScript) + Vite + Tailwind CSS | Responsive SaaS left-sidebar SPA hosted on Vercel |
-| **Backend API** | FastAPI + Pydantic v2 | Multi-tenant REST API with strict request validation |
-| **Security / Auth** | JWT (HS256) + Passlib (Bcrypt) | Multi-user signup/login isolating candidate data by `user_profile_id` |
-| **Database & ORM** | Neon Serverless PostgreSQL + SQLAlchemy 2.0 | Transactional persistence, `JSONB`, UUIDs, and automatic local SQLite fallback |
-| **File Storage** | Cloudinary (Raw) + Local Fallback | Persistent storage for candidate PDF/DOCX/TXT resumes |
-| **Job Search APIs** | JSearch (RapidAPI), SerpApi Google Jobs, Adzuna, Remotive, RemoteOK, Arbeitnow, JobSpy | Real multi-country job discovery aligned with UI search criteria |
-| **LLM Provider Layer** | Google Gemini / Groq / OpenAI / Ollama | Pluggable CV parsing, ATS tailoring, and Q&A drafting |
-| **Migrations** | Alembic | Reproducible database schema versioning |
-| **Background Tasks** | Celery + Redis | Optional asynchronous worker scheduling |
+1. **Deterministic Matching vs. LLM Scoring:** LLMs extract unstructured CV text and draft phrasing, while deterministic Python rules compute eligibility and match percentages (`40/25/15/10/10`) for reproducibility and zero score drift.
+2. **UI-to-API Filter Parity:** Search controls (`role`, `location`, `work_mode`, `experience_level`, `posted_within_days`) are strictly restricted to parameters supported by live job APIs so users never configure silent no-op filters.
+3. **Stateless Cloud Persistence:** Uploading CVs to Cloudinary and storing state in Neon PostgreSQL ensures zero data loss across ephemeral Render container restarts.
 
 ---
 
-## 4. Cloud Production Deployment Architecture
+## 4. Production Deployment Topology
 
-JobPilot AI runs cleanly on managed cloud tiers:
-
-1. **Frontend (Vercel):** Built via `npm run build --prefix frontend` with SPA rewrites (`vercel.json`), communicating with Render via `VITE_API_URL`.
-2. **Backend (Render Docker):** Built from `backend/Dockerfile` via `render.yaml`, exposing `/api/v1/health` (monitored every 5 minutes by UptimeRobot to prevent free-tier cold sleep).
-3. **Database (Neon Serverless PostgreSQL):** Managed Postgres with SSL (`sslmode=require`), JSONB indexing, and automatic startup seeding of default `job_sources` and `master_lookups`.
-4. **Asset Storage (Cloudinary):** Stores uploaded CVs reliably across ephemeral container restarts (`STORAGE_BACKEND=cloudinary`).
+- **Frontend:** Hosted on **Vercel** (`vercel.json`), communicating over HTTPS with `VITE_API_URL`.
+- **Backend:** Containerized **FastAPI + Uvicorn** on **Render** (`render.yaml`, `backend/Dockerfile`), monitored on `/api/v1/health` (verifying API + DB readiness).
+- **Database:** **Neon Serverless PostgreSQL** (`sslmode=require`, `connect_timeout=15` for cold-start resilience).
+- **Storage:** **Cloudinary** (`STORAGE_BACKEND=cloudinary`) with transparent local filesystem fallback in development.
