@@ -142,8 +142,8 @@ async def test_jobs_ranking_descending_order(
         location="Remote",
         is_remote=True,
         skills_required=["Python", "FastAPI"],
-        application_url="https://example.com/jobs/high",
-        canonical_url="https://example.com/jobs/high",
+        application_url="https://careers.techunicorn.io/jobs/high",
+        canonical_url="https://careers.techunicorn.io/jobs/high",
         is_active=True,
     )
     job_low = Job(
@@ -156,8 +156,8 @@ async def test_jobs_ranking_descending_order(
         location="Berlin, Germany",
         is_remote=False,
         skills_required=["Rust", "Solidity"],
-        application_url="https://example.com/jobs/low",
-        canonical_url="https://example.com/jobs/low",
+        application_url="https://careers.cryptolabs.io/jobs/low",
+        canonical_url="https://careers.cryptolabs.io/jobs/low",
         is_active=True,
     )
     db_session.add_all([job_high, job_low])

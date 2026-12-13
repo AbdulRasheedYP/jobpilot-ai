@@ -100,61 +100,66 @@ async def execute_agent_cycle(
         log_event(db, run.id, "INIT", "RUN_FAILED", run.error_message)
         raise HTTPException(status_code=400, detail=run.error_message)
 
-    if pref.min_salary is None or pref.max_salary is None:
-        run.status = AgentRunStatus.FAILED
-        run.error_message = "Expected Salary Range (Min and Max LPA) is required to run the agent cycle."
-        db.commit()
-        log_event(db, run.id, "INIT", "RUN_FAILED", run.error_message)
-        raise HTTPException(status_code=400, detail=run.error_message)
-
     cycle_limit = limit or 25
 
     try:
-        # --- Stage 1: Job Discovery ---
+        # --- Stage 1: Real Live Job Discovery (Zero Mock/Fake Data) ---
         if run_type in ["DISCOVERY", "FULL_CYCLE"]:
-            log_event(db, run.id, "DISCOVERY", "DISCOVERY_STARTED", f"Scanning enabled job sources (target up to {cycle_limit} jobs)...")
-            sources = db.query(JobSource).filter(JobSource.is_enabled == True).all()
-            sources = sorted(sources, key=lambda s: 0 if s.code == "live_aggregator" else 1)
-            search_terms = clean_roles
+            log_event(db, run.id, "DISCOVERY", "DISCOVERY_STARTED", f"Scanning live verified job feeds across {len(clean_roles)} role(s) and {len(clean_locations)} location(s)...")
+            sources = (
+                db.query(JobSource)
+                .filter(JobSource.is_enabled == True, JobSource.code != "mock_portal")
+                .all()
+            )
+            priority_order = {"remotive": 0, "remoteok": 1, "arbeitnow": 2, "adzuna": 3, "live_aggregator": 4}
+            sources = sorted(sources, key=lambda s: priority_order.get(s.code, 99))
+            search_terms = clean_roles[:5]
+            locations_to_scan = clean_locations[:3] if clean_locations else [None]
 
             new_jobs = 0
+            total_fetched = 0
             for src in sources:
-                if new_jobs >= cycle_limit:
+                if total_fetched >= cycle_limit * 4:
                     break
                 for term in search_terms:
-                    if new_jobs >= cycle_limit:
-                        break
-                    try:
-                        sync_res = await ingest_jobs_from_source(
-                            db=db,
-                            source=src,
-                            search_query=term,
-                            location=clean_locations[0] if clean_locations else None,
-                        )
-                        new_jobs += sync_res.new_jobs
-                    except Exception as e:
-                        logger.error(f"Discovery error on {src.code}: {e}")
+                    for loc in locations_to_scan:
+                        if total_fetched >= cycle_limit * 4:
+                            break
+                        try:
+                            sync_res = await ingest_jobs_from_source(
+                                db=db,
+                                source=src,
+                                search_query=term,
+                                location=loc,
+                            )
+                            new_jobs += sync_res.new_jobs
+                            total_fetched += sync_res.total_fetched
+                        except Exception as e:
+                            logger.error(f"Discovery error on {src.code} ({term}/{loc}): {e}")
 
             run.jobs_discovered = new_jobs
             db.commit()
-            log_event(db, run.id, "DISCOVERY", "DISCOVERY_COMPLETED", f"Discovered {new_jobs} new jobs matching target criteria.", {"new_jobs": new_jobs})
+            log_event(
+                db, run.id, "DISCOVERY", "DISCOVERY_COMPLETED",
+                f"Scanned live sources: {total_fetched} real listings checked, {new_jobs} new jobs stored.",
+                {"new_jobs": new_jobs, "total_fetched": total_fetched},
+            )
 
-        # --- Stage 2: Matching & Decision Engine ---
+        # --- Stage 2: 3-Layer Validation & Scoring Engine ---
         if run_type in ["MATCHING", "FULL_CYCLE"]:
-            log_event(db, run.id, "MATCHING", "MATCHING_STARTED", "Evaluating match scores and eligibility for candidate profile...")
-            evaluated, eligible, strong = batch_evaluate_jobs(db=db, user=user, limit=max(cycle_limit * 5, 200), force_reevaluate=True)
-            run.jobs_matched = evaluated
+            log_event(db, run.id, "MATCHING", "MATCHING_STARTED", "Running 3-layer validation (Search Criteria -> Profile Fit -> CV Match Score)...")
+            evaluated, eligible, strong = batch_evaluate_jobs(db=db, user=user, limit=max(cycle_limit * 8, 250), force_reevaluate=True)
+            run.jobs_matched = eligible
             db.commit()
             log_event(
                 db, run.id, "MATCHING", "MATCHING_COMPLETED",
-                f"Evaluated {evaluated} jobs: {eligible} eligible, {strong} strong matches.",
+                f"Evaluated {evaluated} active jobs: {eligible} passed all validation gates, {strong} strong matches (>=80%).",
                 {"evaluated": evaluated, "eligible": eligible, "strong": strong},
             )
 
-        # --- Stage 3: Preparation ---
-        if run_type in ["APPLY", "FULL_CYCLE"]:
-            log_event(db, run.id, "PREPARATION", "PREP_STARTED", "Preparing tailored CVs and screening answers...")
-            # Find eligible matches with score >= min_score that don't have an application yet
+        # --- Stage 3: Optional Application Preparation (only if explicitly APPLY or auto_apply_enabled) ---
+        if run_type == "APPLY" or (run_type == "FULL_CYCLE" and pref.auto_apply_enabled):
+            log_event(db, run.id, "PREPARATION", "PREP_STARTED", "Preparing tailored application notes for validated matches...")
             matches = (
                 db.query(JobMatch)
                 .filter(
@@ -184,7 +189,7 @@ async def execute_agent_cycle(
             db.commit()
             log_event(db, run.id, "PREPARATION", "PREP_COMPLETED", f"Prepared {prep_count} applications.")
 
-        # --- Stage 4: Auto-Apply ---
+        # --- Stage 4: Auto-Apply (explicitly opt-in only) ---
         if run_type in ["APPLY", "FULL_CYCLE"] and pref.auto_apply_enabled:
             log_event(db, run.id, "AUTO_APPLY", "AUTO_APPLY_STARTED", "Executing automated submissions where permitted...")
             apply_results = await run_batch_auto_apply(db=db, user=user, limit=pref.daily_application_limit)
@@ -257,14 +262,27 @@ def update_run_status(
 
 
 def get_dashboard_kpis(db: Session, user_id: uuid.UUID) -> DashboardKPIResponse:
-    """Computes real-time KPI overview metrics for the candidate dashboard."""
+    """Computes real-time, per-user KPI overview metrics for the SaaS candidate dashboard."""
     pref = get_or_create_preferences(db, user_id)
 
-    total_jobs = db.query(Job).filter(Job.is_active == True).count()
-    total_matches = db.query(JobMatch).filter(JobMatch.user_profile_id == user_id).count()
+    total_jobs = (
+        db.query(Job)
+        .join(JobSource, JobSource.id == Job.source_id)
+        .filter(Job.is_active == True, JobSource.code != "mock_portal")
+        .count()
+    )
+    total_matches = (
+        db.query(JobMatch)
+        .filter(JobMatch.user_profile_id == user_id, JobMatch.eligibility_passed == True)
+        .count()
+    )
     strong_matches = (
         db.query(JobMatch)
-        .filter(JobMatch.user_profile_id == user_id, JobMatch.overall_score >= 80.0)
+        .filter(
+            JobMatch.user_profile_id == user_id,
+            JobMatch.eligibility_passed == True,
+            JobMatch.overall_score >= 80.0,
+        )
         .count()
     )
     total_applications = db.query(Application).filter(Application.user_profile_id == user_id).count()

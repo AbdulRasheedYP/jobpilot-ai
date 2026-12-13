@@ -3,15 +3,58 @@ import asyncio
 import logging
 from datetime import datetime, timezone
 from typing import Optional, List
-from backend.app.adapters.sources.base import JobSourceAdapter, JobPayload, normalize_url
+from backend.app.adapters.sources.base import (
+    JobSourceAdapter,
+    JobPayload,
+    normalize_url,
+    is_valid_external_job_url,
+)
 
 logger = logging.getLogger(__name__)
+
+COUNTRY_INDEED_MAP = {
+    "india": "india",
+    "kochi": "india",
+    "kerala": "india",
+    "bangalore": "india",
+    "bengaluru": "india",
+    "hyderabad": "india",
+    "chennai": "india",
+    "mumbai": "india",
+    "pune": "india",
+    "delhi": "india",
+    "noida": "india",
+    "gurgaon": "india",
+    "uae": "uae",
+    "dubai": "uae",
+    "abu dhabi": "uae",
+    "united arab emirates": "uae",
+    "uk": "uk",
+    "united kingdom": "uk",
+    "london": "uk",
+    "usa": "usa",
+    "united states": "usa",
+    "canada": "canada",
+    "australia": "australia",
+    "singapore": "singapore",
+    "germany": "germany",
+}
+
+
+def _resolve_indeed_country(location: Optional[str]) -> str:
+    if not location:
+        return "india"
+    loc_lower = location.lower()
+    for key, country in COUNTRY_INDEED_MAP.items():
+        if key in loc_lower:
+            return country
+    return "india"
 
 
 class LiveJobAggregatorAdapter(JobSourceAdapter):
     """
-    Adapter for real-time live job discovery across Indeed and LinkedIn India.
-    Fetches genuine, active developer jobs without fabrication or mock data.
+    Adapter for real-time live job discovery across Indeed and LinkedIn.
+    Fetches genuine, active jobs without fabrication or mock data.
     """
 
     @property
@@ -42,11 +85,11 @@ class LiveJobAggregatorAdapter(JobSourceAdapter):
             logger.error("python-jobspy is not installed. Please install python-jobspy.")
             return []
 
-        # Sanitize search term (remove brackets like '(L3)', '(Senior)', etc.)
         term_clean = re.sub(r"\(.*?\)|\[.*?\]", " ", search_term).strip()
         loc = location if location and "worldwide" not in location.lower() else "India"
+        indeed_country = _resolve_indeed_country(loc)
 
-        logger.info(f"Scraping live jobs for query: '{term_clean}', location: '{loc}'...")
+        logger.info(f"Scraping live jobs for query: '{term_clean}', location: '{loc}' ({indeed_country})...")
 
         try:
             df = scrape_jobs(
@@ -54,7 +97,7 @@ class LiveJobAggregatorAdapter(JobSourceAdapter):
                 search_term=term_clean,
                 location=loc,
                 results_wanted=10,
-                country_indeed="india",
+                country_indeed=indeed_country,
             )
         except Exception as err:
             logger.error(f"Error scraping live jobs: {err}")
@@ -69,7 +112,7 @@ class LiveJobAggregatorAdapter(JobSourceAdapter):
             company = str(row.get("company") or "Unknown Company").strip()
             job_url = str(row.get("job_url") or "").strip()
 
-            if not title or not job_url or title.lower() == "nan":
+            if not title or title.lower() == "nan" or not is_valid_external_job_url(job_url):
                 continue
 
             site = str(row.get("site") or "job").lower()

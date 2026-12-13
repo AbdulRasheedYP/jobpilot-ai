@@ -6,6 +6,62 @@ from typing import Optional, List, Dict, Any
 from urllib.parse import urlparse, urlunparse, parse_qs, urlencode
 
 
+BLOCKED_DOMAINS = {
+    "localhost",
+    "127.0.0.1",
+    "0.0.0.0",
+    "example.com",
+    "example.org",
+    "example.net",
+    "testserver",
+}
+
+
+def strip_html(html_str: str) -> str:
+    """Removes HTML tags and normalizes whitespace."""
+    if not html_str:
+        return ""
+    text = re.sub(r"<[^>]+>", " ", html_str)
+    return " ".join(text.split())
+
+
+def is_valid_external_job_url(url: str) -> bool:
+    """Validate that a job application URL is a real, external HTTP(S) link."""
+    if not url or not isinstance(url, str):
+        return False
+    try:
+        parsed = urlparse(url.strip())
+    except Exception:
+        return False
+
+    if parsed.scheme.lower() not in ("http", "https"):
+        return False
+    host = (parsed.hostname or "").lower()
+    if not host or "." not in host:
+        return False
+    if host in BLOCKED_DOMAINS or any(host.endswith(f".{d}") for d in BLOCKED_DOMAINS):
+        return False
+    if "/mock/apply" in parsed.path.lower():
+        return False
+    return True
+
+
+def matches_search_query(content_to_match: str, search_term: str) -> bool:
+    """Check whether a job text matches a search role/query with sensible keyword precision."""
+    if not search_term or not search_term.strip():
+        return True
+    term_raw = search_term.strip().lower()
+    term_clean = re.sub(r"\(.*?\)|\[.*?\]", " ", term_raw).strip()
+    if term_raw in content_to_match or (term_clean and term_clean in content_to_match):
+        return True
+
+    generic_titles = {"developer", "engineer", "specialist", "executive", "analyst", "manager", "associate", "intern", "trainee", "junior", "senior"}
+    keywords = [k for k in re.split(r"[\s,/]+", term_clean) if len(k) >= 2]
+    key_terms = [k for k in keywords if k not in generic_titles]
+    terms_to_check = key_terms if key_terms else keywords
+    return any(re.search(r"\b" + re.escape(k) + r"\b", content_to_match) for k in terms_to_check)
+
+
 @dataclass
 class JobPayload:
     external_id: str

@@ -52,8 +52,12 @@ class JobResponse(BaseModel):
     posted_at: Optional[datetime] = None
     is_active: bool
     match_score: Optional[float] = None
+    eligibility_passed: Optional[bool] = None
     decision_reasons: List[str] = Field(default_factory=list)
     matched_skills: List[str] = Field(default_factory=list)
+    missing_skills: List[str] = Field(default_factory=list)
+    score_breakdown: Dict[str, float] = Field(default_factory=dict)
+    validation_steps: List[Dict[str, Any]] = Field(default_factory=list)
     is_applied: bool = False
     created_at: datetime
 

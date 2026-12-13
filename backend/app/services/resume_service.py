@@ -57,11 +57,11 @@ async def save_and_parse_resume(
 
     if parsed_facts.get("full_name") and isinstance(parsed_facts["full_name"], str) and parsed_facts["full_name"].strip():
         user.full_name = parsed_facts["full_name"].strip()
+    # Keep account login email intact for multi-user SaaS isolation; store CV contact email in work_authorization metadata
     if parsed_facts.get("email") and isinstance(parsed_facts["email"], str) and parsed_facts["email"].strip():
-        extracted_email = parsed_facts["email"].strip()
-        existing_email_user = db.query(UserProfile).filter(UserProfile.email == extracted_email, UserProfile.id != user.id).first()
-        if not existing_email_user:
-            user.email = extracted_email
+        auth_meta = dict(user.work_authorization or {})
+        auth_meta["contact_email"] = parsed_facts["email"].strip()
+        user.work_authorization = auth_meta
     if parsed_facts.get("phone") and isinstance(parsed_facts["phone"], str) and parsed_facts["phone"].strip():
         user.phone = parsed_facts["phone"].strip()
     if parsed_facts.get("current_location") and isinstance(parsed_facts["current_location"], str) and parsed_facts["current_location"].strip():

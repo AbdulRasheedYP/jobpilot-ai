@@ -7,80 +7,24 @@ from backend.app.core.config import settings
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    import uuid
     from backend.app.core.database import Base, engine, SessionLocal
     import backend.app.models  # noqa: F401 - register models
     Base.metadata.create_all(bind=engine)
 
-    # Auto-seed initial user and sources if empty (Single-User Personal Agent)
+    # Seed real job sources and master taxonomy lookups only (never fake candidate data or enabled mock sources)
     db = SessionLocal()
     try:
-        from backend.app.models.user_profile import UserProfile, JobPreference
         from backend.app.models.job import JobSource
-        from backend.app.core.security import get_password_hash
-
-        user = db.query(UserProfile).first()
-        if not user:
-            user = UserProfile(
-                id=uuid.uuid4(),
-                email="candidate@jobpilot.ai",
-                hashed_password=get_password_hash("password123"),
-                full_name="Candidate User",
-                current_location="Bangalore, India",
-                skills=["Python", "FastAPI", "React", "PostgreSQL", "Docker", "Git"],
-                sponsorship_required=False,
-                notice_period_days=0,
-            )
-            db.add(user)
-            db.flush()
-
-            pref = JobPreference(
-                id=uuid.uuid4(),
-                user_profile_id=user.id,
-                target_roles=["Software Engineer", "Python Developer", "Full Stack Developer", "Backend Developer"],
-                target_countries=["India", "Remote"],
-                work_modes=["remote", "hybrid", "onsite"],
-                experience_levels=["fresher", "junior"],
-                min_salary=500000,
-                currency="INR",
-                min_match_score=60,
-                auto_apply_enabled=True,
-                daily_application_limit=10,
-                excluded_companies=[],
-            )
-            db.add(pref)
-
-        if not db.query(JobSource).filter(JobSource.code == "arbeitnow").first():
-            db.add(JobSource(
-                id=uuid.uuid4(),
-                name="Arbeitnow Jobs",
-                code="arbeitnow",
-                adapter_class="ArbeitnowAdapter",
-                is_enabled=True,
-                permits_auto_apply=False,
-            ))
-        if not db.query(JobSource).filter(JobSource.code == "mock_portal").first():
-            db.add(JobSource(
-                id=uuid.uuid4(),
-                name="Mock Career Portal",
-                code="mock_portal",
-                adapter_class="MockPortalAdapter",
-                is_enabled=True,
-                permits_auto_apply=True,
-            ))
-        if not db.query(JobSource).filter(JobSource.code == "adzuna").first():
-            db.add(JobSource(
-                id=uuid.uuid4(),
-                name="Adzuna Jobs",
-                code="adzuna",
-                adapter_class="AdzunaAdapter",
-                is_enabled=False,
-                permits_auto_apply=False,
-            ))
-
+        from backend.app.services.job_service import seed_default_sources_if_empty
         from backend.app.services.lookup_service import seed_master_lookups_if_empty
-        seed_master_lookups_if_empty(db)
 
+        seed_default_sources_if_empty(db)
+        mock_src = db.query(JobSource).filter(JobSource.code == "mock_portal").first()
+        if mock_src and mock_src.is_enabled:
+            mock_src.is_enabled = False
+            mock_src.permits_auto_apply = False
+
+        seed_master_lookups_if_empty(db)
         db.commit()
     except Exception:
         db.rollback()
@@ -91,8 +35,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=settings.APP_NAME,
-    description="JobPilot AI - Personal Autonomous Job Application Agent Backend",
-    version="1.0.0",
+    description="JobPilot AI - Multi-User SaaS Validated Job Discovery & Tracking Backend",
+    version="2.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
     openapi_url=f"{settings.API_V1_PREFIX}/openapi.json",

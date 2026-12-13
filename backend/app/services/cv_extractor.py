@@ -134,15 +134,15 @@ def deterministic_extract_fallback(cv_text: str) -> Dict[str, Any]:
     if not cv_text or not isinstance(cv_text, str) or len(cv_text.strip()) < 5:
         return {
             "status": "pending_review",
-            "full_name": "Candidate User",
+            "full_name": "",
             "email": "",
             "phone": "",
-            "current_location": "India, Remote",
-            "extracted_skills": ["Python", "FastAPI"],
-            "inferred_target_roles": ["Python Developer"],
+            "current_location": "",
+            "extracted_skills": [],
+            "inferred_target_roles": [],
             "extracted_education": [],
             "extracted_experience": [],
-            "extracted_languages": ["English"],
+            "extracted_languages": [],
         }
 
     lines = [l.strip() for l in cv_text.splitlines() if l.strip()]
@@ -286,11 +286,11 @@ def deterministic_extract_fallback(cv_text: str) -> Dict[str, Any]:
         if degree:
             education.append({
                 "degree": degree,
-                "institution": inst or "University / College",
+                "institution": inst or "",
                 "graduation_year": year,
             })
 
-    # 7. Experience extraction
+    # 7. Experience extraction (Zero-Hallucination: never invent company names or years)
     exp_lines = []
     for k, v in sections.items():
         if any(h in k for h in ["experience", "apprenticeship"]):
@@ -302,25 +302,34 @@ def deterministic_extract_fallback(cv_text: str) -> Dict[str, Any]:
         title_line = exp_lines[0].strip(" -*•▪\t\u00a0")
         company = ""
         title = title_line
-        if "·" in title_line or "—" in title_line or "|" in title_line:
-            parts = re.split(r"[·—|]", title_line)
+        if any(sep in title_line for sep in ["·", "—", "|"]) or " at " in title_line.lower():
+            if " at " in title_line.lower() and not any(sep in title_line for sep in ["·", "—", "|"]):
+                parts = re.split(r"\s+at\s+", title_line, maxsplit=1, flags=re.IGNORECASE)
+            else:
+                parts = re.split(r"[·—|]", title_line, maxsplit=1)
             title = parts[0].strip(" -*•▪\t\u00a0")
-            rest = parts[1].strip(" -*•▪\t\u00a0")
-            company = re.sub(r"(\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s*)?\b(19\d{2}|20\d{2})\s*([–\-to]\s*(\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s*)?(19\d{2}|20\d{2}|Present))?", "", rest, flags=re.IGNORECASE).strip(" ,|-\t•▪\u00a0")
+            rest = parts[1].strip(" -*•▪\t\u00a0") if len(parts) > 1 else ""
+            company = re.sub(
+                r"(\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s*)?\b(19\d{2}|20\d{2})\s*([–\-to]\s*(\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s*)?(19\d{2}|20\d{2}|Present))?",
+                "",
+                rest,
+                flags=re.IGNORECASE,
+            ).strip(" ,|-\t•▪\u00a0")
 
         desc_parts = [l.strip(" •▪\u00a0-") for l in exp_lines[1:6] if l.strip()]
         desc = " ".join(desc_parts)
 
-        years = re.findall(r"\b(19\d{2}|20\d{2})\b", title_line)
-        start_year = years[0] if years else "2024"
-        end_year = "Present" if "present" in title_line.lower() else (years[1] if len(years) > 1 else "Present")
+        date_search_text = " ".join(exp_lines[:2])
+        years = re.findall(r"\b(19\d{2}|20\d{2})\b", date_search_text)
+        start_year = years[0] if years else None
+        end_year = "Present" if "present" in date_search_text.lower() else (years[1] if len(years) > 1 else None)
 
         experience.append({
-            "company": company or "Technology Firm",
+            "company": company,
             "title": title,
             "start_date": start_year,
             "end_date": end_year,
-            "description": desc or "Engineering and development responsibilities.",
+            "description": desc,
         })
 
     # 8. Languages
@@ -332,16 +341,9 @@ def deterministic_extract_fallback(cv_text: str) -> Dict[str, Any]:
                 if lang and len(lang) < 25:
                     languages.append(lang)
             break
-    if not languages:
-        languages = ["English"]
 
-    if not target_roles:
-        if experience:
-            target_roles = [experience[0]["title"]]
-        elif skills:
-            target_roles = [f"{skills[0]} Developer"]
-        else:
-            target_roles = ["Software Engineer"]
+    if not target_roles and experience and experience[0].get("title"):
+        target_roles = [experience[0]["title"]]
 
     return {
         "status": "pending_review",

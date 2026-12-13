@@ -15,38 +15,34 @@ analysis, but it cannot approve its own application submission.
 ## 2. Decision flow
 
 ``` text
-New Job
+New Live Job (Verified URL & Active)
    ↓
-Eligibility Check
-   ↓
-Eligible?
-   ├── No → Reject with reason
-   └── Yes
+Step 1: Search Criteria Gate (Role, Location/Mode, Freshness, Salary, Excluded Companies)
+   ├── Fail → Reject with specific Search Criteria reason
+   └── Pass
          ↓
-     Calculate Match Score
-         ↓
-     Meets Minimum Score?
-         ├── No → Skip
-         └── Yes
+Step 2: Profile Eligibility Gate (Experience Level/Years, Work Auth/Sponsorship)
+         ├── Fail → Reject with specific Profile reason
+         └── Pass
                ↓
-         Prepare CV and Answers
+Step 3: CV & Profile Match Score (Skills 40%, Role 25%, Experience 15%, Location 10%, Education/Domain 10%)
                ↓
-         Policy Check
-               ↓
-         Allowed?
-          ├── No → User action required
-          └── Yes → Submit and verify
+         Meets Minimum Score Threshold?
+               ├── No → Filtered out (available in Rejected/Low Match view)
+               └── Yes → Listed as Validated Match with Official Apply Link ↗
 ```
 
 ## 3. Eligibility checks
 
-Check these before calculating the match score:
+Check these before surfacing a job as a validated match:
 
--   Is the role within the user's target software-development roles?
--   Is the required experience suitable?
+-   Is the role within the user's configured target roles?
+-   Is the required experience level compatible with the candidate's confirmed experience?
 -   Is the location or work mode acceptable?
+-   If salary is disclosed, does it meet the user's minimum expectation?
+-   Is the posting within the configured date freshness window?
 -   Are work authorization and sponsorship requirements compatible?
--   Is the job still active, if this can be verified?
+-   Is the job URL a valid, non-placeholder external `http(s)://` link?
 -   Is the company or job excluded by user preferences?
 
 Each check returns:

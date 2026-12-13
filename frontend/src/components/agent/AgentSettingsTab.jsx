@@ -56,12 +56,13 @@ export default function AgentSettingsTab({
     if (!prefForm.posted_within_days) {
       errs.posted_within_days = 'Please select a Date Posted filter.';
     }
-    if (prefForm.min_salary === '' || prefForm.min_salary === null || Number(prefForm.min_salary) <= 0) {
-      errs.min_salary = 'Please enter a valid minimum package (LPA).';
-    }
-    if (prefForm.max_salary === '' || prefForm.max_salary === null || Number(prefForm.max_salary) <= 0) {
-      errs.max_salary = 'Please enter target package (LPA).';
-    } else if (Number(prefForm.max_salary) < Number(prefForm.min_salary)) {
+    if (
+      prefForm.min_salary !== '' &&
+      prefForm.min_salary !== null &&
+      prefForm.max_salary !== '' &&
+      prefForm.max_salary !== null &&
+      Number(prefForm.max_salary) < Number(prefForm.min_salary)
+    ) {
       errs.max_salary = 'Target package cannot be lower than minimum package.';
     }
 

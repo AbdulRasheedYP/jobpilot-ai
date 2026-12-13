@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { authFetch, performLogin, getAuthToken } from './api/client';
+import { authFetch, getAuthToken, clearAuthSession, setOnUnauthorized } from './api/client';
+import AuthPage from './components/auth/AuthPage';
 import Navbar from './components/layout/Navbar';
 import Toast from './components/layout/Toast';
 import OverviewTab from './components/overview/OverviewTab';
@@ -10,10 +11,13 @@ import AgentSettingsTab from './components/agent/AgentSettingsTab';
 import ApplicationDetailModal from './components/modals/ApplicationDetailModal';
 
 export default function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(Boolean(getAuthToken()));
   const [activeTab, setActiveTab] = useState('overview');
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
+  const [confirmingResume, setConfirmingResume] = useState(false);
+  const [validatedOnly, setValidatedOnly] = useState(true);
   const [toast, setToast] = useState({ type: '', message: '' });
 
   // Modal State for Viewing Tailored CV & Answers
@@ -111,36 +115,80 @@ export default function App() {
     setTimeout(() => setToast({ message: '', type: '' }), 4000);
   };
 
+  const resetWorkspaceState = () => {
+    setUser(null);
+    setActiveRun(null);
+    setHasEverRun(false);
+    setAgentLogs([]);
+    setJobs([]);
+    setMatches([]);
+    setApplications([]);
+    setProfile(null);
+    setPreferences(null);
+    setResumes([]);
+    setSelectedResume(null);
+    setProfileForm({
+      full_name: '',
+      email: '',
+      phone: '',
+      current_location: '',
+      skills: [],
+      experience: [],
+      education: [],
+      notice_period_days: 0,
+      sponsorship_required: false,
+    });
+    setPrefForm({
+      target_roles: [],
+      target_countries: [],
+      work_modes: [],
+      min_match_score: 70,
+      posted_within_days: null,
+      min_salary: '',
+      max_salary: '',
+      currency: 'INR',
+    });
+  };
+
+  const handleLogout = () => {
+    clearAuthSession();
+    resetWorkspaceState();
+    setIsAuthenticated(false);
+    setActiveTab('overview');
+  };
+
+  const loadWorkspaceData = async () => {
+    await Promise.all([
+      fetchCurrentUser(),
+      fetchDashboard(true),
+      fetchRunsAndLogs(),
+      fetchPreferences(),
+      fetchProfile(),
+      fetchResumes(),
+      fetchMetaOptions(),
+    ]);
+  };
+
   // Initial Auth & Dashboard Sync
   useEffect(() => {
-    const init = async () => {
-      let token = getAuthToken();
-      if (!token) {
-        token = await performLogin();
-      }
-      if (token) {
-        await Promise.all([
-          fetchCurrentUser(),
-          fetchDashboard(true),
-          fetchRunsAndLogs(),
-          fetchPreferences(),
-          fetchProfile(),
-          fetchResumes(),
-          fetchMetaOptions(),
-          // fetchJobs() intentionally NOT called here — jobs load only after Agent Cycle runs
-        ]);
-      }
-    };
-    init();
-  }, []);
+    setOnUnauthorized(() => {
+      resetWorkspaceState();
+      setIsAuthenticated(false);
+    });
+
+    if (isAuthenticated && getAuthToken()) {
+      loadWorkspaceData();
+    }
+  }, [isAuthenticated]);
 
   // Fetch data on tab change
   useEffect(() => {
+    if (!isAuthenticated) return;
     if (activeTab === 'overview') {
       fetchDashboard(true);
-      // No fetchJobs() — jobs are populated only after Agent Cycle runs
+      if (hasEverRun) fetchJobs(validatedOnly);
     } else if (activeTab === 'jobs') {
-      // No fetchJobs/fetchMatches — jobs in state from Agent Cycle
+      if (hasEverRun) fetchJobs(validatedOnly);
     } else if (activeTab === 'applications') {
       fetchApplications();
     } else if (activeTab === 'profile') {
@@ -153,7 +201,7 @@ export default function App() {
       fetchRunsAndLogs();
       fetchMetaOptions();
     }
-  }, [activeTab]);
+  }, [activeTab, isAuthenticated]);
 
   const fetchMetaOptions = async () => {
     try {
@@ -228,15 +276,22 @@ export default function App() {
     }
   };
 
-  const fetchJobs = async () => {
+  const fetchJobs = async (onlyValidated = validatedOnly) => {
     try {
-      const res = await authFetch('/jobs?page=1&size=50');
+      const res = await authFetch(`/jobs?page=1&size=50&validated_only=${onlyValidated}`);
       if (res && res.ok) {
         const data = await res.json();
         setJobs(data.items || (Array.isArray(data) ? data : []));
       }
     } catch (e) {
       console.error('Fetch jobs error:', e);
+    }
+  };
+
+  const handleToggleValidatedOnly = async (nextVal) => {
+    setValidatedOnly(nextVal);
+    if (hasEverRun) {
+      await fetchJobs(nextVal);
     }
   };
 
@@ -369,6 +424,32 @@ export default function App() {
     }
   };
 
+  const handleConfirmResume = async (resumeId) => {
+    if (!resumeId) return;
+    setConfirmingResume(true);
+    try {
+      const res = await authFetch(`/resumes/${resumeId}/confirm`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          confirmed_skills: profileForm.skills || [],
+          confirmed_education: profileForm.education || [],
+          confirmed_experience: profileForm.experience || [],
+        }),
+      });
+      if (res && res.ok) {
+        showToast('CV facts confirmed and verified! Next, configure your Search Criteria.', 'success');
+        await Promise.all([fetchResumes(), fetchProfile()]);
+      } else {
+        const err = await res?.json().catch(() => ({}));
+        showToast(err?.detail || 'Failed to confirm CV facts.', 'error');
+      }
+    } catch (err) {
+      showToast('Error confirming CV: ' + err.message, 'error');
+    } finally {
+      setConfirmingResume(false);
+    }
+  };
+
   const handleSaveProfile = async () => {
     setSavingProfile(true);
     try {
@@ -409,8 +490,14 @@ export default function App() {
       showToast('Allowed Work Modes are required! Please select at least one mode.', 'warning');
       return false;
     }
-    if (prefForm.min_salary === '' || prefForm.max_salary === '') {
-      showToast('Expected Salary Range is required! Please enter min and target LPA.', 'warning');
+    if (
+      prefForm.min_salary !== '' &&
+      prefForm.min_salary !== null &&
+      prefForm.max_salary !== '' &&
+      prefForm.max_salary !== null &&
+      Number(prefForm.max_salary) < Number(prefForm.min_salary)
+    ) {
+      showToast('Target salary cannot be lower than minimum salary.', 'warning');
       return false;
     }
 
@@ -459,8 +546,10 @@ export default function App() {
 
       const data = await res?.json().catch(() => ({}));
       if (res && res.ok) {
-        await Promise.all([fetchJobs(), fetchMatches(), fetchDashboard(), fetchRunsAndLogs()]);
-        showToast('Autonomous cycle finished! Evaluated & ranked jobs ready.', 'success');
+        setHasEverRun(true);
+        await Promise.all([fetchJobs(validatedOnly), fetchMatches(), fetchDashboard(), fetchRunsAndLogs()]);
+        showToast('Validation cycle finished! Verified matching jobs are listed.', 'success');
+        setActiveTab('jobs');
       } else {
         showToast(data.detail || 'Failed to start agent cycle.', 'error');
         setActiveTab('agent');
@@ -724,6 +813,28 @@ export default function App() {
     setTimeout(() => setCopied(false), 2500);
   };
 
+  if (!isAuthenticated) {
+    return (
+      <>
+        <Toast toast={toast} />
+        <AuthPage
+          onAuthSuccess={() => {
+            resetWorkspaceState();
+            setIsAuthenticated(true);
+            setActiveTab('profile');
+          }}
+        />
+      </>
+    );
+  }
+
+  const stepStatus = {
+    hasCv: resumes.length > 0,
+    hasProfile: Boolean(profileForm.full_name && (profileForm.skills || []).length > 0),
+    hasSearch: (prefForm.target_roles || []).length > 0 && (prefForm.target_countries || []).length > 0,
+    hasJobs: hasEverRun && jobs.length > 0,
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800 font-sans">
       <Toast toast={toast} />
@@ -732,6 +843,9 @@ export default function App() {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         isRunning={isRunning}
+        user={user}
+        onLogout={handleLogout}
+        stepStatus={stepStatus}
       />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full flex flex-col gap-8">
@@ -751,6 +865,8 @@ export default function App() {
             handleMarkApplied={handleMarkApplied}
             hasEverRun={hasEverRun}
             setActiveTab={setActiveTab}
+            validatedOnly={validatedOnly}
+            onToggleValidatedOnly={handleToggleValidatedOnly}
           />
         )}
 
@@ -775,6 +891,8 @@ export default function App() {
             fileInputRef={fileInputRef}
             uploadingResume={uploadingResume}
             handleUploadCV={handleUploadCV}
+            handleConfirmResume={handleConfirmResume}
+            confirmingResume={confirmingResume}
             handleSaveProfile={handleSaveProfile}
             savingProfile={savingProfile}
             handleAddSkill={handleAddSkill}

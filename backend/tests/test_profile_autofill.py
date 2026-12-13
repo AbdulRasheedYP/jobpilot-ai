@@ -53,7 +53,9 @@ async def test_cv_upload_autofills_user_profile(
     p_data = profile_resp.json()
 
     assert p_data["full_name"] == "Arjun Nair"
-    assert p_data["email"] == "arjun.nair@example.com"
+    # SaaS safety: login email stays intact while CV contact email is saved in metadata
+    assert p_data["email"] == "candidate@example.com"
+    assert p_data["work_authorization"]["contact_email"] == "arjun.nair@example.com"
     assert p_data["phone"] == "+91 9876543210"
     assert p_data["current_location"] == "Kochi, Kerala, India"
     assert "Python" in p_data["skills"]

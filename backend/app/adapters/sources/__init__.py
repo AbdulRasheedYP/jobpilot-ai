@@ -4,9 +4,13 @@ from backend.app.adapters.sources.arbeitnow import ArbeitnowAdapter
 from backend.app.adapters.sources.adzuna import AdzunaAdapter
 from backend.app.adapters.sources.mock_portal import MockPortalAdapter
 from backend.app.adapters.sources.live_aggregator import LiveJobAggregatorAdapter
+from backend.app.adapters.sources.remotive import RemotiveAdapter
+from backend.app.adapters.sources.remoteok import RemoteOKAdapter
 
 ADAPTER_REGISTRY: Dict[str, Type[JobSourceAdapter]] = {
     "live_aggregator": LiveJobAggregatorAdapter,
+    "remotive": RemotiveAdapter,
+    "remoteok": RemoteOKAdapter,
     "arbeitnow": ArbeitnowAdapter,
     "adzuna": AdzunaAdapter,
     "mock_portal": MockPortalAdapter,

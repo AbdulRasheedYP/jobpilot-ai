@@ -1,29 +1,29 @@
-# JobPilot AI --- MVP Definition
+# JobPilot AI --- SaaS Product Definition
 
 **Document:** MVP.md\
-**Version:** 1.0\
-**Status:** Draft for review\
-**Product type:** Personal-use, self-hosted autonomous job application
-agent deployed on a Cloud VPS or server
+**Version:** 2.0 (SaaS Edition)\
+**Status:** Active\
+**Product type:** Multi-user Job Discovery, 3-Layer Validation & Direct-Apply SaaS Platform
 
 ------------------------------------------------------------------------
 
 ## 1. Product summary
 
-JobPilot AI is a personal AI-assisted job-search and application system.
-It uses the candidate's CV, verified profile information, and job
-preferences to discover suitable software-development vacancies in India
-and internationally, assess eligibility and relevance, prepare
-application materials, and submit applications automatically where the
-source and application process explicitly permit automation.
+JobPilot AI is a multi-user SaaS job-matching and application-tracking platform.
+Each user creates an isolated account, uploads and confirms their CV facts,
+configures their search criteria (target roles, locations, work modes, experience,
+salary, and freshness), and discovers strictly verified, real job listings
+from permitted live job feeds.
 
-The system is designed for one candidate and personal use. It is not a
-public job board, recruitment marketplace, multi-tenant SaaS product, or
-service for applying on behalf of other people.
+Every discovered listing is evaluated through a deterministic 3-layer
+validation pipeline (Search Criteria -> Profile Eligibility -> CV Match Score)
+with **zero mock or fabricated data**. Validated listings are presented with
+step-by-step match checks and verified official employer links so the user can
+apply directly on the employer's site and track their applications.
 
-**Primary outcome:** reduce repetitive job-search and application work
-while keeping applications accurate, traceable, and within the rules of
-each job platform or employer.
+**Primary outcome:** eliminate noise, irrelevant listings, and fake jobs by
+giving each candidate a strictly validated, explainable list of real jobs
+matching their CV, profile, and search fields, with verified apply links.
 
 ## 2. Problem statement
 
@@ -103,10 +103,9 @@ The MVP must:
 
 ## 5. Non-goals
 
-The MVP will not attempt to: - become a commercial multi-user SaaS
-product; - provide employer or recruiter accounts; - guarantee
-interviews, offers, or employment; - apply to every job found regardless
-of fit; - bypass CAPTCHA, MFA, access controls, rate limits, or platform
+The platform will not attempt to: - provide employer or recruiter accounts; - guarantee
+interviews, offers, or employment; - show mock, placeholder, or unverified job listings
+to users; - bypass CAPTCHA, MFA, access controls, rate limits, or platform
 restrictions; - hide automation, spoof browser fingerprints, imitate
 human behaviour to evade detection, or rotate proxies to bypass
 restrictions; - scrape sources where access or automated collection is
@@ -114,35 +113,23 @@ not permitted; - invent experience, skills, qualifications, work
 authorization, salary history, notice period, or other candidate
 facts; - submit sensitive legal, demographic, or declaration answers
 without verified information and appropriate user authorization; -
-automatically send messages to recruiters or contacts in the MVP; -
-support mobile apps or multiple candidate profiles.
+automatically send messages to recruiters or contacts.
 
-## 6. Core user journey
+## 6. Core SaaS user journey
 
-1.  The user opens JobPilot AI and completes the candidate profile.
-2.  The user uploads a CV.
-3.  The system extracts candidate facts and presents them for review.
-4.  The user confirms, corrects, or marks uncertain facts as unknown.
-5.  The user configures target roles, geography, work mode, experience
-    range, salary preferences, sponsorship requirements, excluded
-    employers, and application limits.
-6.  The user enables job discovery.
-7.  The system collects listings from configured permitted sources.
-8.  It normalizes listings and checks for duplicates.
-9.  It runs eligibility rules. Ineligible jobs are rejected with
-    reasons.
-10. Eligible jobs receive an explainable relevance score.
-11. For jobs meeting the configured threshold, the system prepares a
-    tailored CV and application answers.
-12. The policy gate checks source permission, supported submission
-    method, required facts, duplicate status, application limits, and
-    any human-verification requirement.
-13. If all checks pass, the application executor submits the application
-    through the permitted integration.
-14. The system verifies the result and records the outcome.
-15. If submission is blocked, unsupported, or uncertain, the system
-    records the correct status and provides the official application
-    link and prepared materials for manual completion.
+1.  The user registers an account or logs in with strict per-user tenant isolation.
+2.  The user uploads a CV (PDF, DOCX, or TXT).
+3.  The system extracts candidate facts without hallucination and presents them for review.
+4.  The user confirms, edits, or completes their profile (skills, experience tier, education, location).
+5.  The user configures search criteria: target roles, locations, work modes, experience level,
+    salary range, date freshness, excluded employers, and minimum match threshold.
+6.  The user runs Validated Job Discovery.
+7.  The system collects live listings strictly from real permitted APIs/feeds (no mock data) and validates every apply URL.
+8.  It normalizes listings and deduplicates by canonical URL and source ID.
+9.  It executes 3-layer step-by-step validation: Search Criteria Gate -> Profile Eligibility Gate -> CV Match Scoring.
+10. Only validated, eligible matches meeting the threshold are listed with transparent step-by-step pass badges and score breakdown.
+11. The user clicks the verified official employer link to apply directly on the company's portal, optionally copying prepared answers or CV summaries.
+12. The user marks the application status (`Applied`, `Interview`, `Offer`, `Rejected`) in their isolated Application Tracker.
 
 ## 7. Functional requirements
 

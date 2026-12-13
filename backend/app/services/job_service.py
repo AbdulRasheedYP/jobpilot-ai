@@ -11,18 +11,27 @@ from backend.app.models.application import Application
 from backend.app.models.user_profile import UserProfile
 from backend.app.schemas.job import JobSourceCreate, JobSourceUpdate, JobSyncResponse
 from backend.app.adapters.sources import get_source_adapter
-from backend.app.adapters.sources.base import normalize_url
+from backend.app.adapters.sources.base import normalize_url, is_valid_external_job_url
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_SOURCES = [
     {
-        "name": "Live Indeed & LinkedIn Feed",
-        "code": "live_aggregator",
-        "adapter_class": "LiveJobAggregatorAdapter",
+        "name": "Remotive Official Feed",
+        "code": "remotive",
+        "adapter_class": "RemotiveAdapter",
         "is_enabled": True,
         "permits_auto_apply": False,
-        "rate_limit_per_minute": 15,
+        "rate_limit_per_minute": 30,
+        "config": {},
+    },
+    {
+        "name": "RemoteOK Official Feed",
+        "code": "remoteok",
+        "adapter_class": "RemoteOKAdapter",
+        "is_enabled": True,
+        "permits_auto_apply": False,
+        "rate_limit_per_minute": 20,
         "config": {},
     },
     {
@@ -35,12 +44,12 @@ DEFAULT_SOURCES = [
         "config": {},
     },
     {
-        "name": "Local Mock Career Portal (Testing)",
-        "code": "mock_portal",
-        "adapter_class": "MockPortalAdapter",
-        "is_enabled": False,
-        "permits_auto_apply": True,
-        "rate_limit_per_minute": 60,
+        "name": "Live Indeed & LinkedIn Feed",
+        "code": "live_aggregator",
+        "adapter_class": "LiveJobAggregatorAdapter",
+        "is_enabled": True,
+        "permits_auto_apply": False,
+        "rate_limit_per_minute": 15,
         "config": {},
     },
     {
@@ -50,6 +59,15 @@ DEFAULT_SOURCES = [
         "is_enabled": False,
         "permits_auto_apply": False,
         "rate_limit_per_minute": 20,
+        "config": {},
+    },
+    {
+        "name": "Local Mock Career Portal (Testing Only)",
+        "code": "mock_portal",
+        "adapter_class": "MockPortalAdapter",
+        "is_enabled": False,
+        "permits_auto_apply": False,
+        "rate_limit_per_minute": 60,
         "config": {},
     },
 ]
@@ -145,6 +163,10 @@ async def ingest_jobs_from_source(
     skipped_count = 0
 
     for p in fetched_payloads:
+        if source.code != "mock_portal" and not is_valid_external_job_url(p.application_url):
+            skipped_count += 1
+            continue
+
         canon_url = p.canonical_url or normalize_url(p.application_url)
 
         # Duplicate check: by canonical URL or (source_id, external_id)
@@ -225,22 +247,33 @@ def list_jobs(
     location: Optional[str] = None,
     min_score: Optional[float] = None,
     posted_within_days: Optional[int] = None,
+    validated_only: bool = False,
     sort_by: str = "match_score",
 ) -> Tuple[List[Job], int, int]:
     """
     Retrieve jobs with pagination, filters, and matching-order ranking.
-    If a candidate user is provided, computes any missing match scores and
-    orders by highest matching score first.
-    Filters by location, min_score, and date freshness strictly in SQL.
+    When validated_only=True, strictly filters to non-mock jobs passing
+    all 3 validation layers (eligibility_passed=True) and user's min_match_score.
     """
     if user:
         q = (
             db.query(Job, JobMatch, Application)
             .options(joinedload(Job.source))
+            .join(JobSource, JobSource.id == Job.source_id)
             .outerjoin(JobMatch, and_(JobMatch.job_id == Job.id, JobMatch.user_profile_id == user.id))
             .outerjoin(Application, and_(Application.job_id == Job.id, Application.user_profile_id == user.id))
             .filter(Job.is_active == True)
         )
+
+        if validated_only:
+            from backend.app.services.preference_service import get_or_create_preferences
+            pref = get_or_create_preferences(db, user.id)
+            threshold = min_score if min_score is not None else float(pref.min_match_score or 0)
+            q = q.filter(
+                JobSource.code != "mock_portal",
+                JobMatch.eligibility_passed == True,
+                JobMatch.overall_score >= threshold,
+            )
 
         if is_remote is not None:
             q = q.filter(Job.is_remote == is_remote)
@@ -254,7 +287,7 @@ def list_jobs(
         if location:
             q = q.filter(Job.location.ilike(f"%{location}%"))
 
-        if min_score is not None:
+        if min_score is not None and not validated_only:
             q = q.filter(JobMatch.overall_score >= min_score)
 
         if posted_within_days is not None and posted_within_days > 0:
@@ -285,8 +318,15 @@ def list_jobs(
         items = []
         for job_item, match_item, app_item in results:
             job_item.match_score = match_item.overall_score if match_item else 0.0
+            job_item.eligibility_passed = match_item.eligibility_passed if match_item else None
             job_item.decision_reasons = match_item.decision_reasons if match_item else []
             job_item.matched_skills = match_item.matched_skills if match_item else []
+            job_item.missing_skills = match_item.missing_skills if match_item else []
+            job_item.score_breakdown = match_item.score_breakdown if match_item else {}
+            job_item.validation_steps = (
+                (match_item.eligibility_details or {}).get("validation_steps", [])
+                if match_item else []
+            )
             job_item.is_applied = True if app_item else False
             items.append(job_item)
 
@@ -345,8 +385,15 @@ def get_job_by_id(db: Session, job_id: uuid.UUID, user: Optional[UserProfile] = 
         match = db.query(JobMatch).filter(JobMatch.job_id == job_id, JobMatch.user_profile_id == user.id).first()
         app = db.query(Application).filter(Application.job_id == job_id, Application.user_profile_id == user.id).first()
         job.match_score = match.overall_score if match else 0.0
+        job.eligibility_passed = match.eligibility_passed if match else None
         job.decision_reasons = match.decision_reasons if match else []
         job.matched_skills = match.matched_skills if match else []
+        job.missing_skills = match.missing_skills if match else []
+        job.score_breakdown = match.score_breakdown if match else {}
+        job.validation_steps = (
+            (match.eligibility_details or {}).get("validation_steps", [])
+            if match else []
+        )
         job.is_applied = True if app else False
     else:
         job.match_score = 0.0

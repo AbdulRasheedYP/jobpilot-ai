@@ -21,6 +21,7 @@ def get_jobs(
     min_score: Optional[float] = Query(None, description="Filter by minimum overall match score"),
     posted_within_days: Optional[int] = Query(None, description="Filter by job posting freshness in days"),
     source_id: Optional[uuid.UUID] = Query(None, description="Filter by job source"),
+    validated_only: bool = Query(False, description="Only return jobs passing all 3 validation steps and score threshold"),
     sort_by: str = Query("match_score", description="Sort order: 'match_score' or 'created_at'"),
     current_user: UserProfile = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -38,6 +39,7 @@ def get_jobs(
         location=location,
         min_score=min_score,
         posted_within_days=posted_within_days,
+        validated_only=validated_only,
         sort_by=sort_by,
     )
     return JobListResponse(

@@ -55,13 +55,7 @@ async def start_run(
     if not pref.work_modes or not len(pref.work_modes):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Allowed Work Modes are required. Please select at least one work mode in Agent Search Settings.",
-        )
-
-    if pref.min_salary is None or pref.max_salary is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Expected Salary Range is required. Please set minimum and target LPA in Agent Search Settings.",
+            detail="Allowed Work Modes are required. Please select at least one work mode in Search Settings.",
         )
 
     run_type = payload.run_type if payload and payload.run_type else "FULL_CYCLE"

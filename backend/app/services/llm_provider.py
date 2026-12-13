@@ -42,7 +42,6 @@ class GeminiProvider(BaseLLMProvider):
         self.base_url = "https://generativelanguage.googleapis.com/v1beta/models"
 
     async def generate_text(self, prompt: str, system_prompt: Optional[str] = None) -> str:
-        url = f"{self.base_url}/{self.model}:generateContent?key={self.api_key}"
         contents = []
         if system_prompt:
             contents.append({"role": "user", "parts": [{"text": f"System Instruction: {system_prompt}"}]})
@@ -56,14 +55,33 @@ class GeminiProvider(BaseLLMProvider):
             }
         }
 
+        candidate_models = []
+        for m in [self.model, "gemini-2.5-flash", "gemini-flash-latest"]:
+            if m and m not in candidate_models:
+                candidate_models.append(m)
+
+        last_exc = None
         async with httpx.AsyncClient(timeout=60.0) as client:
-            response = await client.post(url, json=payload)
-            response.raise_for_status()
-            data = response.json()
-            candidates = data.get("candidates", [])
-            if not candidates:
-                raise ValueError("No response candidates returned by Gemini API")
-            return candidates[0]["content"]["parts"][0]["text"]
+            for model_name in candidate_models:
+                url = f"{self.base_url}/{model_name}:generateContent?key={self.api_key}"
+                response = await client.post(url, json=payload)
+                if response.status_code == 404:
+                    last_exc = httpx.HTTPStatusError(
+                        f"Model {model_name} not found",
+                        request=response.request,
+                        response=response,
+                    )
+                    continue
+                response.raise_for_status()
+                data = response.json()
+                candidates = data.get("candidates", [])
+                if not candidates:
+                    raise ValueError("No response candidates returned by Gemini API")
+                return candidates[0]["content"]["parts"][0]["text"]
+
+        if last_exc:
+            raise last_exc
+        raise ValueError("No Gemini model succeeded")
 
     async def generate_json(self, prompt: str, system_prompt: Optional[str] = None) -> Dict[str, Any]:
         full_system = (system_prompt or "") + "\nRespond with valid RFC 8259 JSON only. Do not add conversational text."

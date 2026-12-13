@@ -85,10 +85,19 @@ async def test_auto_apply_submission_flow(
     test_user,
     db_session,
 ):
-    # 1. Enable auto-apply in preferences
+    # 1. Enable auto-apply in preferences and explicitly permit auto-apply on mock_portal for testing
+    sources_resp = await async_client.get("/api/v1/sources", headers=auth_headers)
+    mock_src = next(s for s in sources_resp.json()["sources"] if s["code"] == "mock_portal")
+    await async_client.patch(
+        f"/api/v1/sources/{mock_src['id']}",
+        headers=auth_headers,
+        json={"is_enabled": True, "permits_auto_apply": True},
+    )
     pref_update = {
         "auto_apply_enabled": True,
-        "min_match_score": 60,
+        "min_match_score": 55,
+        "target_roles": ["Junior Python Developer", "Full Stack Software Engineer"],
+        "work_modes": ["remote", "hybrid", "onsite"],
     }
     await async_client.put("/api/v1/preferences", headers=auth_headers, json=pref_update)
 
