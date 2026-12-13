@@ -17,6 +17,7 @@ import CvSyncSection from './CvSyncSection';
 import { PersonalDetailsSection, TechnicalSkillsSection } from './PersonalAndSkillsSection';
 import { ExperienceSection, EducationSection } from './ExperienceEducationSection';
 import SecuritySection from './SecuritySection';
+import { ProfileSkeleton } from '../layout/Skeletons';
 
 export default function ProfileTab({
   metaOptions,
@@ -27,6 +28,7 @@ export default function ProfileTab({
   setSelectedResume,
   fileInputRef,
   uploadingResume,
+  initialLoading,
   handleUploadCV,
   handleSaveProfile,
   savingProfile,
@@ -61,8 +63,18 @@ export default function ProfileTab({
     { id: 'security', label: 'Account Security', icon: Lock },
   ];
 
+  if (initialLoading) {
+    return <ProfileSkeleton />;
+  }
+
   return (
     <div className="space-y-5">
+      {uploadingResume && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2.5 animate-fadeIn">
+          <RefreshCw className="w-4 h-4 animate-spin text-emerald-600 shrink-0" />
+          <span>Parsing your CV without hallucination and syncing profile draft...</span>
+        </div>
+      )}
       {/* Unified Step 1 Header & Primary Action */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1.5">

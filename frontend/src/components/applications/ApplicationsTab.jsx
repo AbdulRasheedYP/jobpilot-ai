@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { ExternalLink, Eye, Trash2, Globe, CheckCircle2 } from 'lucide-react';
+import { ExternalLink, Eye, Trash2, Globe, CheckCircle2, RefreshCw } from 'lucide-react';
+import { TableSkeleton } from '../layout/Skeletons';
 
 const STAGE_OPTIONS = [
   { id: 'APPLIED', label: 'Applied', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
@@ -12,6 +13,10 @@ const STAGE_OPTIONS = [
 export default function ApplicationsTab({
   applications,
   resumes,
+  appsLoading,
+  initialLoading,
+  updatingAppId,
+  deletingAppId,
   setViewingApp,
   setModalTab,
   handleUpdateApplication,
@@ -99,7 +104,13 @@ export default function ApplicationsTab({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 font-medium">
-            {filteredApps.length > 0 ? (
+            {initialLoading || appsLoading ? (
+              <tr>
+                <td colSpan={5} className="p-0">
+                  <TableSkeleton rows={4} />
+                </td>
+              </tr>
+            ) : filteredApps.length > 0 ? (
               filteredApps.map((app) => {
                 const jobTitle = app.job?.title || 'Software Developer';
                 const company = app.job?.company_name || 'Employer';
@@ -138,19 +149,25 @@ export default function ApplicationsTab({
                     </td>
                     <td className="py-4 px-4">
                       {handleUpdateApplication ? (
-                        <select
-                          value={STAGE_OPTIONS.some((s) => s.id === currentStage) ? currentStage : 'APPLIED'}
-                          onChange={(e) =>
-                            handleUpdateApplication(app.id, { pipeline_stage: e.target.value })
-                          }
-                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer focus:outline-none ${stageMeta.cls}`}
-                        >
-                          {STAGE_OPTIONS.map((opt) => (
-                            <option key={opt.id} value={opt.id}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="inline-flex items-center gap-1.5">
+                          <select
+                            disabled={updatingAppId === app.id}
+                            value={STAGE_OPTIONS.some((s) => s.id === currentStage) ? currentStage : 'APPLIED'}
+                            onChange={(e) =>
+                              handleUpdateApplication(app.id, { pipeline_stage: e.target.value })
+                            }
+                            className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer disabled:opacity-60 focus:outline-none ${stageMeta.cls}`}
+                          >
+                            {STAGE_OPTIONS.map((opt) => (
+                              <option key={opt.id} value={opt.id}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                          {updatingAppId === app.id && (
+                            <RefreshCw className="w-3 h-3 animate-spin text-emerald-600" />
+                          )}
+                        </div>
                       ) : (
                         <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold border ${stageMeta.cls}`}>
                           {stageMeta.label}
@@ -206,11 +223,16 @@ export default function ApplicationsTab({
 
                         <button
                           type="button"
+                          disabled={deletingAppId === app.id}
                           onClick={() => handleDeleteApplication(app.id, app.job_id)}
-                          className="p-1.5 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-colors cursor-pointer"
+                          className="p-1.5 hover:bg-rose-50 disabled:opacity-60 text-slate-400 hover:text-rose-600 rounded-lg transition-colors cursor-pointer"
                           title="Remove application"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          {deletingAppId === app.id ? (
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin text-rose-500" />
+                          ) : (
+                            <Trash2 className="w-3.5 h-3.5" />
+                          )}
                         </button>
                       </div>
                     </td>

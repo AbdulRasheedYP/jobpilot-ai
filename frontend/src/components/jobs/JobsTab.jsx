@@ -13,11 +13,16 @@ import {
   ShieldCheck,
   Filter,
   Search,
+  RefreshCw,
 } from 'lucide-react';
+import { JobsListSkeleton } from '../layout/Skeletons';
 
 export default function JobsTab({
   jobs,
   loading,
+  initialLoading,
+  markingJobId,
+  bookmarkingJobId,
   handleMarkApplied,
   handleToggleBookmark,
   hasEverRun,
@@ -168,8 +173,8 @@ export default function JobsTab({
 
       {/* Results List */}
       <div className="space-y-4">
-        {loading ? (
-          <div className="py-12 text-center text-xs text-slate-500">Loading validated matches...</div>
+        {initialLoading || loading ? (
+          <JobsListSkeleton count={4} />
         ) : filteredJobs.length > 0 ? (
           filteredJobs.map((job) => {
             const fitScore = job.match_score !== undefined && job.match_score !== null ? job.match_score : null;
@@ -316,15 +321,20 @@ export default function JobsTab({
                         {handleToggleBookmark && (
                           <button
                             type="button"
+                            disabled={bookmarkingJobId === job.id}
                             onClick={() => handleToggleBookmark(job.id)}
-                            className={`p-2 rounded-lg border transition-colors cursor-pointer ${
+                            className={`p-2 rounded-lg border transition-colors cursor-pointer disabled:opacity-60 ${
                               job.is_saved
                                 ? 'bg-amber-50 border-amber-200 text-amber-600'
                                 : 'bg-white border-slate-200 text-slate-400 hover:text-amber-600 hover:border-amber-200'
                             }`}
                             title={job.is_saved ? 'Remove bookmark' : 'Save job bookmark'}
                           >
-                            <Bookmark className={`w-4 h-4 ${job.is_saved ? 'fill-amber-500' : ''}`} />
+                            {bookmarkingJobId === job.id ? (
+                              <RefreshCw className="w-4 h-4 animate-spin text-amber-600" />
+                            ) : (
+                              <Bookmark className={`w-4 h-4 ${job.is_saved ? 'fill-amber-500' : ''}`} />
+                            )}
                           </button>
                         )}
                       </div>
@@ -336,12 +346,23 @@ export default function JobsTab({
                         </span>
                       ) : (
                         <button
+                          type="button"
+                          disabled={markingJobId === job.id}
                           onClick={() => handleMarkApplied(job.id)}
-                          className="py-2 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-medium text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="py-2 px-3 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-700 border border-slate-200 font-medium text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                           title="Mark this job as applied after submitting on the company site"
                         >
-                          <CheckCircle2 className="w-3.5 h-3.5 text-slate-500" />
-                          <span>I Applied (Track)</span>
+                          {markingJobId === job.id ? (
+                            <>
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                              <span>Tracking...</span>
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5 text-slate-500" />
+                              <span>I Applied (Track)</span>
+                            </>
+                          )}
                         </button>
                       )}
                     </div>

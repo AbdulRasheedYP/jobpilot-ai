@@ -39,6 +39,7 @@ export default function App() {
         activeTab={ws.activeTab}
         setActiveTab={ws.setActiveTab}
         isRunning={ws.isRunning}
+        initialLoading={ws.initialLoading}
         user={ws.user}
         onLogout={ws.handleLogout}
         stepStatus={ws.stepStatus}
@@ -53,6 +54,7 @@ export default function App() {
             jobs={ws.jobs}
             setActiveTab={ws.setActiveTab}
             hasEverRun={ws.hasEverRun}
+            initialLoading={ws.initialLoading}
             stepStatus={ws.stepStatus}
             skillsCount={(ws.profileForm?.skills || []).length}
           />
@@ -61,7 +63,10 @@ export default function App() {
         {ws.activeTab === 'jobs' && (
           <JobsTab
             jobs={ws.jobs}
-            loading={ws.loading}
+            loading={ws.jobsLoading}
+            initialLoading={ws.initialLoading}
+            markingJobId={ws.markingJobId}
+            bookmarkingJobId={ws.bookmarkingJobId}
             handleMarkApplied={ws.handleMarkApplied}
             handleToggleBookmark={ws.handleToggleBookmark}
             hasEverRun={ws.hasEverRun}
@@ -75,6 +80,10 @@ export default function App() {
           <ApplicationsTab
             applications={ws.applications}
             resumes={ws.resumes}
+            appsLoading={ws.appsLoading}
+            initialLoading={ws.initialLoading}
+            updatingAppId={ws.updatingAppId}
+            deletingAppId={ws.deletingAppId}
             setViewingApp={ws.setViewingApp}
             setModalTab={ws.setModalTab}
             handleUpdateApplication={ws.handleUpdateApplication}
@@ -93,6 +102,7 @@ export default function App() {
             setSelectedResume={ws.setSelectedResume}
             fileInputRef={ws.fileInputRef}
             uploadingResume={ws.uploadingResume}
+            initialLoading={ws.initialLoading}
             handleUploadCV={ws.handleUploadCV}
             handleSaveProfile={ws.handleSaveProfile}
             savingProfile={ws.savingProfile}
@@ -122,6 +132,7 @@ export default function App() {
             handleSavePreferences={ws.handleSavePreferences}
             handleSaveAndTriggerAgent={ws.handleSaveAndTriggerAgent}
             savingProfile={ws.savingProfile}
+            initialLoading={ws.initialLoading}
             isRunning={ws.isRunning}
             handleAddRole={ws.handleAddRole}
             handleRemoveRole={ws.handleRemoveRole}
@@ -140,6 +151,7 @@ export default function App() {
         {ws.activeTab === 'execution' && (
           <AgentExecutionTab
             isRunning={ws.isRunning}
+            initialLoading={ws.initialLoading}
             activeRun={ws.activeRun}
             runHistory={ws.runHistory}
             agentLogs={ws.agentLogs}

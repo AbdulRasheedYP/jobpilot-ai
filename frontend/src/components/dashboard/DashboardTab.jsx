@@ -15,15 +15,21 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react';
+import { DashboardSkeleton } from '../layout/Skeletons';
 
 export default function DashboardTab({
   kpis,
   jobs,
   setActiveTab,
   hasEverRun,
+  initialLoading,
   stepStatus = {},
   skillsCount = 0,
 }) {
+  if (initialLoading) {
+    return <DashboardSkeleton />;
+  }
+
   const topJobs = jobs.slice(0, 6);
 
   const workflowSteps = [

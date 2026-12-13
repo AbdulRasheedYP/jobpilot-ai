@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Square,
 } from 'lucide-react';
+import { ExecutionSkeleton } from '../layout/Skeletons';
 
 const PIPELINE_STAGES = [
   { id: 'PLANNING', label: 'Plan' },
@@ -76,6 +77,7 @@ function computePipelineState(isRunning, activeRun, agentLogs) {
 
 export default function AgentExecutionTab({
   isRunning,
+  initialLoading,
   activeRun,
   runHistory = [],
   agentLogs = [],
@@ -115,6 +117,10 @@ export default function AgentExecutionTab({
   const rejectedCount = validationEvent?.payload?.rejected_in_memory;
   const latestLog = agentLogs.length > 0 ? agentLogs[agentLogs.length - 1] : null;
   const runStatus = isRunning ? 'RUNNING' : String(activeRun?.status || 'IDLE').toUpperCase();
+
+  if (initialLoading) {
+    return <ExecutionSkeleton />;
+  }
 
   return (
     <div className="space-y-5 animate-fadeIn">

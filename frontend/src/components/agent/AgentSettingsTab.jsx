@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Sliders, RefreshCw, Save, Play, AlertCircle, Clock } from 'lucide-react';
 import RoleSelectorSection from './RoleSelectorSection';
 import LocationSelectorSection from './LocationSelectorSection';
+import { SettingsSkeleton } from '../layout/Skeletons';
 
 const WORK_MODE_OPTIONS = [
   { id: 'all', label: 'All (Remote & On-site)', modes: ['remote', 'onsite'] },
@@ -30,6 +31,7 @@ export default function AgentSettingsTab({
   handleSavePreferences,
   handleSaveAndTriggerAgent,
   savingProfile,
+  initialLoading,
   isRunning,
   handleAddRole,
   handleRemoveRole,
@@ -71,6 +73,10 @@ export default function AgentSettingsTab({
   const dateOptions = metaOptions?.date_freshness?.length
     ? metaOptions.date_freshness.filter((opt) => [1, 3, 7, 30].includes(opt.days))
     : DEFAULT_DATE_FRESHNESS;
+
+  if (initialLoading) {
+    return <SettingsSkeleton />;
+  }
 
   return (
     <div className="space-y-6">

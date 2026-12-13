@@ -56,6 +56,13 @@ export function useJobPilotWorkspace(showToast) {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(Boolean(getAuthToken()));
+  const [jobsLoading, setJobsLoading] = useState(false);
+  const [appsLoading, setAppsLoading] = useState(false);
+  const [markingJobId, setMarkingJobId] = useState(null);
+  const [bookmarkingJobId, setBookmarkingJobId] = useState(null);
+  const [updatingAppId, setUpdatingAppId] = useState(null);
+  const [deletingAppId, setDeletingAppId] = useState(null);
   const [isRunning, setIsRunning] = useState(false);
   const [confirmingResume, setConfirmingResume] = useState(false);
   const [validatedOnly, setValidatedOnly] = useState(true);
@@ -97,6 +104,9 @@ export function useJobPilotWorkspace(showToast) {
     runTriggerLockRef.current = false;
     runTriggerStartedAtRef.current = 0;
     setIsRunning(false);
+    setInitialLoading(false);
+    setJobsLoading(false);
+    setAppsLoading(false);
     setUser(null);
     setActiveRun(null);
     setRunHistory([]);
@@ -224,8 +234,9 @@ export function useJobPilotWorkspace(showToast) {
     setAgentLogs(Array.isArray(run.events) ? run.events : []);
   };
 
-  const fetchJobs = async (onlyValidated = validatedOnly) => {
+  const fetchJobs = async (onlyValidated = validatedOnly, silent = false) => {
     try {
+      if (!silent) setJobsLoading(true);
       const res = await authFetch(`/jobs?page=1&size=50&validated_only=${onlyValidated}`);
       if (res && res.ok) {
         const data = await res.json();
@@ -233,6 +244,8 @@ export function useJobPilotWorkspace(showToast) {
       }
     } catch (e) {
       console.error('Fetch jobs error:', e);
+    } finally {
+      if (!silent) setJobsLoading(false);
     }
   };
 
@@ -243,8 +256,9 @@ export function useJobPilotWorkspace(showToast) {
     }
   };
 
-  const fetchApplications = async () => {
+  const fetchApplications = async (silent = false) => {
     try {
+      if (!silent) setAppsLoading(true);
       const res = await authFetch('/applications?page=1&size=50');
       if (res && res.ok) {
         const data = await res.json();
@@ -254,6 +268,8 @@ export function useJobPilotWorkspace(showToast) {
       }
     } catch (e) {
       console.error('Fetch applications error:', e);
+    } finally {
+      if (!silent) setAppsLoading(false);
     }
     return [];
   };
@@ -323,15 +339,22 @@ export function useJobPilotWorkspace(showToast) {
   };
 
   const loadWorkspaceData = async () => {
-    await Promise.all([
-      fetchCurrentUser(),
-      fetchDashboard(true),
-      fetchRunsAndLogs(),
-      fetchPreferences(),
-      fetchProfile(),
-      fetchResumes(),
-      fetchMetaOptions(),
-    ]);
+    setInitialLoading(true);
+    try {
+      await Promise.all([
+        fetchCurrentUser(),
+        fetchDashboard(true),
+        fetchRunsAndLogs(),
+        fetchJobs(validatedOnly, true),
+        fetchApplications(true),
+        fetchPreferences(),
+        fetchProfile(),
+        fetchResumes(),
+        fetchMetaOptions(),
+      ]);
+    } finally {
+      setInitialLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -642,6 +665,7 @@ export function useJobPilotWorkspace(showToast) {
   };
 
   const handleMarkApplied = async (jobId) => {
+    setMarkingJobId(jobId);
     try {
       const res = await authFetch('/applications/mark-applied', {
         method: 'POST',
@@ -649,16 +673,17 @@ export function useJobPilotWorkspace(showToast) {
       });
       if (res && res.ok) {
         showToast('Marked as applied! Tracked in your Applications tab.', 'success');
-        fetchJobs();
-        fetchApplications();
-        fetchDashboard();
+        await Promise.all([fetchJobs(validatedOnly, true), fetchApplications(true), fetchDashboard(true)]);
       }
     } catch (e) {
       showToast('Error marking applied: ' + e.message, 'error');
+    } finally {
+      setMarkingJobId(null);
     }
   };
 
   const handleToggleBookmark = async (jobId) => {
+    setBookmarkingJobId(jobId);
     try {
       const res = await authFetch(`/jobs/${jobId}/bookmark`, { method: 'POST' });
       if (res && res.ok) {
@@ -670,10 +695,13 @@ export function useJobPilotWorkspace(showToast) {
       }
     } catch (e) {
       showToast('Error updating bookmark: ' + e.message, 'error');
+    } finally {
+      setBookmarkingJobId(null);
     }
   };
 
   const handleUpdateApplication = async (appId, updates) => {
+    setUpdatingAppId(appId);
     try {
       const res = await authFetch(`/applications/${appId}`, {
         method: 'PATCH',
@@ -691,21 +719,26 @@ export function useJobPilotWorkspace(showToast) {
       showToast(err?.detail || 'Failed to update application.', 'error');
     } catch (e) {
       showToast('Update error: ' + e.message, 'error');
+    } finally {
+      setUpdatingAppId(null);
     }
     return false;
   };
 
   const handleDeleteApplication = async (appId) => {
+    setDeletingAppId(appId);
     try {
       const res = await authFetch(`/applications/${appId}`, { method: 'DELETE' });
       if (res && res.ok) {
         showToast('Application record removed.', 'info');
         setApplications((prev) => prev.filter((a) => a.id !== appId));
-        fetchJobs();
-        fetchDashboard();
+        fetchJobs(validatedOnly, true);
+        fetchDashboard(true);
       }
     } catch (e) {
       showToast('Delete error: ' + e.message, 'error');
+    } finally {
+      setDeletingAppId(null);
     }
   };
 
@@ -771,6 +804,13 @@ export function useJobPilotWorkspace(showToast) {
     setActiveTab,
     user,
     loading,
+    initialLoading,
+    jobsLoading,
+    appsLoading,
+    markingJobId,
+    bookmarkingJobId,
+    updatingAppId,
+    deletingAppId,
     isRunning,
     confirmingResume,
     validatedOnly,
