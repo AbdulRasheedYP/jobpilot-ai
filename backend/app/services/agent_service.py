@@ -603,9 +603,12 @@ def start_validated_run_background(
     run_type: str = "FULL_CYCLE",
     limit: int = 25,
 ) -> AgentRun:
-    """Validate search criteria synchronously, create the run, and execute asynchronously."""
+    """Validate search criteria synchronously, enforce plan quota, create run, and execute asynchronously."""
+    from backend.app.services.billing_service import check_and_consume_run_quota
+
     pref = get_or_create_preferences(db, user.id)
     validate_agent_search_criteria(pref)
+    check_and_consume_run_quota(db, user)
     run = create_agent_run(db=db, user=user)
     task = asyncio.create_task(_execute_cycle_background(run.id, user.id, run_type, limit))
     _BACKGROUND_TASKS.add(task)
@@ -619,9 +622,12 @@ async def start_validated_run(
     run_type: str = "FULL_CYCLE",
     limit: int = 25,
 ) -> AgentRun:
-    """Validate search criteria up front before persisting and running a cycle."""
+    """Validate search criteria and plan quota up front before persisting and running a cycle."""
+    from backend.app.services.billing_service import check_and_consume_run_quota
+
     pref = get_or_create_preferences(db, user.id)
     validate_agent_search_criteria(pref)
+    check_and_consume_run_quota(db, user)
     run = create_agent_run(db=db, user=user)
     return await execute_agent_cycle(
         db=db,

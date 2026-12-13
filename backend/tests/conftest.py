@@ -8,6 +8,8 @@ from sqlalchemy.pool import StaticPool
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 os.environ["RESEND_API_KEY"] = ""
 os.environ["GOOGLE_CLIENT_ID"] = ""
+os.environ["RAZORPAY_KEY_ID"] = ""
+os.environ["RAZORPAY_KEY_SECRET"] = ""
 
 from backend.app.core.config import settings
 from backend.app.core.database import Base, get_db
@@ -15,6 +17,8 @@ from backend.app.main import app
 
 settings.RESEND_API_KEY = ""
 settings.GOOGLE_CLIENT_ID = ""
+settings.RAZORPAY_KEY_ID = ""
+settings.RAZORPAY_KEY_SECRET = ""
 
 # Create in-memory SQLite engine for tests
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"

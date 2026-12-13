@@ -11,6 +11,7 @@ import ProfileTab from './components/profile/ProfileTab';
 import AgentSettingsTab from './components/agent/AgentSettingsTab';
 import AgentExecutionTab from './components/agent/AgentExecutionTab';
 import ApplicationDetailModal from './components/modals/ApplicationDetailModal';
+import UpgradeModal from './components/modals/UpgradeModal';
 
 export default function App() {
   const { toast, showToast } = useToast();
@@ -47,6 +48,8 @@ export default function App() {
           jobsCount: ws.jobs.length,
           appsCount: ws.applications.length,
         }}
+        planStatus={ws.planStatus}
+        onOpenUpgrade={ws.openUpgradeModal}
       >
         {ws.activeTab === 'dashboard' && (
           <DashboardTab
@@ -73,6 +76,8 @@ export default function App() {
             setActiveTab={ws.setActiveTab}
             validatedOnly={ws.validatedOnly}
             onToggleValidatedOnly={ws.handleToggleValidatedOnly}
+            lockedJobsCount={ws.lockedJobsCount}
+            onOpenUpgrade={ws.openUpgradeModal}
           />
         )}
 
@@ -182,6 +187,20 @@ export default function App() {
         copied={ws.copied}
         handleSubmitApplication={ws.handleSubmitApplication}
         handleUpdateApplication={ws.handleUpdateApplication}
+      />
+
+      <UpgradeModal
+        isOpen={ws.upgradeModalOpen}
+        onClose={() => ws.setUpgradeModalOpen(false)}
+        planStatus={ws.planStatus}
+        reason={ws.upgradeReason}
+        onUpgradeSuccess={async () => {
+          await ws.fetchPlanStatus();
+          if (ws.hasEverRun) {
+            await ws.fetchJobs(ws.validatedOnly);
+          }
+        }}
+        showToast={showToast}
       />
     </>
   );

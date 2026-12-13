@@ -14,6 +14,8 @@ import {
   Filter,
   Search,
   RefreshCw,
+  Lock,
+  Sparkles,
 } from 'lucide-react';
 import { JobsListSkeleton } from '../layout/Skeletons';
 
@@ -29,6 +31,8 @@ export default function JobsTab({
   setActiveTab,
   validatedOnly,
   onToggleValidatedOnly,
+  lockedJobsCount = 0,
+  onOpenUpgrade,
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [remoteFilter, setRemoteFilter] = useState('all'); // 'all' | 'remote'
@@ -209,7 +213,13 @@ export default function JobsTab({
                     </div>
 
                     <p className="text-xs text-slate-600 mt-1 flex flex-wrap items-center gap-2.5">
-                      <span className="font-semibold text-slate-800">{job.company_name}</span>
+                      <span
+                        className={`font-semibold text-slate-800 ${
+                          job.is_locked ? 'blur-[4px] select-none' : ''
+                        }`}
+                      >
+                        {job.company_name}
+                      </span>
                       <span>•</span>
                       <span>{job.location || 'Remote'}</span>
                       {job.posted_at && (
@@ -305,65 +315,82 @@ export default function JobsTab({
                     </div>
 
                     <div className="flex flex-col sm:flex-row md:flex-col items-stretch gap-2 w-full sm:w-auto">
-                      <div className="flex items-center gap-1.5">
-                        {applyUrl && (
-                          <a
-                            href={applyUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex-1 py-2 px-4 bg-[#0F766E] hover:bg-teal-800 text-white font-semibold text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-sm"
-                            title="Open verified company job page to apply directly"
-                          >
-                            <span>Apply on Official Link</span>
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </a>
-                        )}
-                        {handleToggleBookmark && (
-                          <button
-                            type="button"
-                            disabled={bookmarkingJobId === job.id}
-                            onClick={() => handleToggleBookmark(job.id)}
-                            className={`p-2 rounded-lg border transition-colors cursor-pointer disabled:opacity-60 ${
-                              job.is_saved
-                                ? 'bg-amber-50 border-amber-200 text-amber-600'
-                                : 'bg-white border-[#D5E9E6] text-slate-400 hover:text-amber-600 hover:border-amber-200'
-                            }`}
-                            title={job.is_saved ? 'Remove bookmark' : 'Save job bookmark'}
-                          >
-                            {bookmarkingJobId === job.id ? (
-                              <RefreshCw className="w-4 h-4 animate-spin text-amber-600" />
-                            ) : (
-                              <Bookmark className={`w-4 h-4 ${job.is_saved ? 'fill-amber-500' : ''}`} />
-                            )}
-                          </button>
-                        )}
-                      </div>
-
-                      {job.is_applied ? (
-                        <span className="py-2 px-3 bg-[#E8F5F3] text-[#134E4A] border border-[#B7DCD6] font-semibold text-xs rounded-lg flex items-center justify-center gap-1">
-                          <Check className="w-3.5 h-3.5 text-[#0F766E]" />
-                          <span>Tracked as Applied</span>
-                        </span>
-                      ) : (
+                      {job.is_locked ? (
                         <button
                           type="button"
-                          disabled={markingJobId === job.id}
-                          onClick={() => handleMarkApplied(job.id)}
-                          className="py-2 px-3 bg-white hover:bg-[#F3F9F8] disabled:opacity-60 text-slate-700 border border-[#D5E9E6] font-medium text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                          title="Mark this job as applied after submitting on the company site"
+                          onClick={() =>
+                            onOpenUpgrade?.(
+                              `Unlock ${lockedJobsCount > 0 ? `${lockedJobsCount} more` : 'all'} high-match employers & direct apply links.`
+                            )
+                          }
+                          className="py-2.5 px-4 bg-[#0F766E] hover:bg-teal-800 text-white font-bold text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
                         >
-                          {markingJobId === job.id ? (
-                            <>
-                              <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#0F766E]" />
-                              <span>Tracking...</span>
-                            </>
-                          ) : (
-                            <>
-                              <CheckCircle2 className="w-3.5 h-3.5 text-slate-500" />
-                              <span>I Applied (Track)</span>
-                            </>
-                          )}
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>Unlock Employer &amp; Apply</span>
                         </button>
+                      ) : (
+                        <>
+                          <div className="flex items-center gap-1.5">
+                            {applyUrl && (
+                              <a
+                                href={applyUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex-1 py-2 px-4 bg-[#0F766E] hover:bg-teal-800 text-white font-semibold text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                                title="Open verified company job page to apply directly"
+                              >
+                                <span>Apply on Official Link</span>
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                            {handleToggleBookmark && (
+                              <button
+                                type="button"
+                                disabled={bookmarkingJobId === job.id}
+                                onClick={() => handleToggleBookmark(job.id)}
+                                className={`p-2 rounded-lg border transition-colors cursor-pointer disabled:opacity-60 ${
+                                  job.is_saved
+                                    ? 'bg-amber-50 border-amber-200 text-amber-600'
+                                    : 'bg-white border-[#D5E9E6] text-slate-400 hover:text-amber-600 hover:border-amber-200'
+                                }`}
+                                title={job.is_saved ? 'Remove bookmark' : 'Save job bookmark'}
+                              >
+                                {bookmarkingJobId === job.id ? (
+                                  <RefreshCw className="w-4 h-4 animate-spin text-amber-600" />
+                                ) : (
+                                  <Bookmark className={`w-4 h-4 ${job.is_saved ? 'fill-amber-500' : ''}`} />
+                                )}
+                              </button>
+                            )}
+                          </div>
+
+                          {job.is_applied ? (
+                            <span className="py-2 px-3 bg-[#E8F5F3] text-[#134E4A] border border-[#B7DCD6] font-semibold text-xs rounded-lg flex items-center justify-center gap-1">
+                              <Check className="w-3.5 h-3.5 text-[#0F766E]" />
+                              <span>Tracked as Applied</span>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={markingJobId === job.id}
+                              onClick={() => handleMarkApplied(job.id)}
+                              className="py-2 px-3 bg-white hover:bg-[#F3F9F8] disabled:opacity-60 text-slate-700 border border-[#D5E9E6] font-medium text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                              title="Mark this job as applied after submitting on the company site"
+                            >
+                              {markingJobId === job.id ? (
+                                <>
+                                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#0F766E]" />
+                                  <span>Tracking...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-slate-500" />
+                                  <span>I Applied (Track)</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>

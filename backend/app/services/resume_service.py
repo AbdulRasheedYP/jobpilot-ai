@@ -24,6 +24,9 @@ async def save_and_parse_resume(
     file: UploadFile,
 ) -> Resume:
     """Save uploaded CV to disk, extract text, parse structured facts with LLM, and persist to DB."""
+    from backend.app.services.billing_service import enforce_cv_upload_quota
+    enforce_cv_upload_quota(db, user)
+
     # Validate extension (with MIME fallback for iOS Files/Safari uploads without extensions)
     file_name = file.filename or "uploaded_resume.pdf"
     ext = os.path.splitext(file_name)[1].lower().replace(".", "")

@@ -13,6 +13,7 @@ import {
   Check,
   Menu,
   X,
+  Sparkles,
 } from 'lucide-react';
 
 const MENU_ITEMS = [
@@ -33,6 +34,8 @@ export default function Navbar({
   onLogout,
   stepStatus = {},
   counts = {},
+  planStatus = null,
+  onOpenUpgrade,
   children,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -157,6 +160,33 @@ export default function Navbar({
 
       {user ? (
         <div className="p-4 border-t border-[#D5E9E6] bg-[#EFF7F6]/80 space-y-2.5">
+          {planStatus && (
+            <div className="p-2.5 rounded-xl bg-white border border-[#D5E9E6] space-y-1.5 text-[11px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-[#134E4A] truncate">{planStatus.plan_name}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onOpenUpgrade?.('');
+                  }}
+                  className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#E8F5F3] hover:bg-teal-100 text-[#0F766E] cursor-pointer"
+                >
+                  {planStatus.plan_tier === 'pro' ? 'Pro' : 'Upgrade'}
+                </button>
+              </div>
+              <div className="flex items-center justify-between text-[10px] text-slate-500">
+                <span>
+                  Runs: {planStatus.daily_runs_used}/{planStatus.daily_runs_limit}
+                  {planStatus.extra_run_credits > 0 ? ` (+${planStatus.extra_run_credits})` : ''}
+                </span>
+                <span>
+                  CVs: {planStatus.cv_used}/{planStatus.cv_limit}
+                </span>
+              </div>
+            </div>
+          )}
+
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-full bg-[#E8F5F3] text-[#0F766E] font-bold text-xs flex items-center justify-center shrink-0 border border-[#B7DCD6]">
               {userInitial}
@@ -254,6 +284,17 @@ export default function Navbar({
               <ShieldCheck className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />
               <span className="hidden sm:inline">Verified Real Feeds</span>
             </div>
+            {planStatus && onOpenUpgrade && (
+              <button
+                type="button"
+                onClick={() => onOpenUpgrade('')}
+                className="flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#0F766E] hover:bg-teal-800 text-white cursor-pointer transition-colors"
+                title="View plan limits & upgrade options"
+              >
+                <Sparkles className="w-3 h-3" />
+                <span>{planStatus.plan_tier === 'pro' ? 'Pro' : 'Plans'}</span>
+              </button>
+            )}
           </div>
         </header>
 

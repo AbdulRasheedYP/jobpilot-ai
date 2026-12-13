@@ -60,6 +60,10 @@ class Settings(BaseSettings):
     OTP_MAX_ATTEMPTS: int = 5
     GOOGLE_CLIENT_ID: str = ""
 
+    # SaaS Plans & Razorpay Billing
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
+
     @field_validator("ALLOWED_CORS_ORIGINS", mode="after")
     @classmethod
     def parse_cors_origins(cls, v: Union[str, List[str]]) -> List[str]:

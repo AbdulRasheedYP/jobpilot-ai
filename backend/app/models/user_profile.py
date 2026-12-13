@@ -1,6 +1,7 @@
 import uuid
+from datetime import datetime
 from typing import Optional, List, Dict, Any
-from sqlalchemy import String, Boolean, Integer, ForeignKey
+from sqlalchemy import String, Boolean, Integer, ForeignKey, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from backend.app.core.database import Base, TimestampMixin
@@ -18,6 +19,10 @@ class UserProfile(Base, TimestampMixin):
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     auth_provider: Mapped[str] = mapped_column(String(32), default="email", nullable=False)
     token_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    plan_tier: Mapped[str] = mapped_column(String(32), default="free", nullable=False)
+    plan_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    extra_run_credits: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    extra_cv_credits: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     current_location: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 

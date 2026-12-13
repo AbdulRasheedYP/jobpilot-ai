@@ -11,7 +11,7 @@ from backend.app.models.job_match import JobMatch
 from backend.app.models.saved_job import SavedJob
 from backend.app.models.application import Application
 from backend.app.models.user_profile import UserProfile
-from backend.app.schemas.job import JobSourceCreate, JobSourceUpdate, JobSyncResponse
+from backend.app.schemas.job import JobSourceCreate, JobSourceUpdate, JobSyncResponse, JobResponse
 from backend.app.adapters.sources import get_source_adapter
 from backend.app.adapters.sources.base import normalize_url, is_valid_external_job_url
 
@@ -556,10 +556,61 @@ def list_jobs(
             q = q.order_by(desc(Job.created_at))
 
         results = q.offset(offset).limit(size).all()
-        items = [
-            _attach_user_match_context(job_item, match_item, app_item, saved_item)
-            for job_item, match_item, app_item, saved_item in results
-        ]
+
+        unlock_limit: Optional[int] = None
+        if validated_only:
+            from backend.app.services.billing_service import get_plan_limits
+            unlock_limit = get_plan_limits(user)["jobs_per_run_limit"]
+
+        items = []
+        for idx, (job_item, match_item, app_item, saved_item) in enumerate(results):
+            enriched = _attach_user_match_context(job_item, match_item, app_item, saved_item)
+            global_rank = offset + idx
+            if (
+                validated_only
+                and unlock_limit is not None
+                and global_rank >= unlock_limit
+                and not app_item
+                and not saved_item
+            ):
+                # Build an immutable locked DTO copy so DB job rows are never mutated
+                items.append(
+                    JobResponse(
+                        id=enriched.id,
+                        source_id=enriched.source_id,
+                        source_name=enriched.source_name,
+                        external_id=enriched.external_id,
+                        company_name="Unlock Employer",
+                        title=enriched.title,
+                        description="High-match opening validated for your CV. Upgrade to Sprint Pack or Pro to reveal the employer and official apply link.",
+                        location=enriched.location,
+                        is_remote=enriched.is_remote,
+                        employment_type=enriched.employment_type,
+                        experience_level=enriched.experience_level,
+                        salary_min=enriched.salary_min,
+                        salary_max=enriched.salary_max,
+                        currency=enriched.currency,
+                        skills_required=enriched.skills_required or [],
+                        application_url="",
+                        canonical_url="",
+                        posted_at=enriched.posted_at,
+                        is_active=enriched.is_active,
+                        match_score=enriched.match_score,
+                        eligibility_passed=enriched.eligibility_passed,
+                        decision_reasons=enriched.decision_reasons or [],
+                        matched_skills=enriched.matched_skills or [],
+                        missing_skills=enriched.missing_skills or [],
+                        score_breakdown=enriched.score_breakdown or {},
+                        validation_steps=enriched.validation_steps or [],
+                        is_applied=False,
+                        is_saved=False,
+                        is_locked=True,
+                        locked_reason=f"Top {unlock_limit} unlocked on your current plan",
+                        created_at=enriched.created_at,
+                    )
+                )
+            else:
+                items.append(enriched)
         return items, total, pages
 
     q = db.query(Job).options(joinedload(Job.source)).filter(Job.is_active == True)

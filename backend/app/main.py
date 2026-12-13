@@ -36,6 +36,14 @@ async def lifespan(app: FastAPI):
                     conn.execute(text("ALTER TABLE user_profiles ADD COLUMN auth_provider VARCHAR(32) NOT NULL DEFAULT 'email'"))
                 if "token_version" not in user_cols:
                     conn.execute(text("ALTER TABLE user_profiles ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1"))
+                if "plan_tier" not in user_cols:
+                    conn.execute(text("ALTER TABLE user_profiles ADD COLUMN plan_tier VARCHAR(32) NOT NULL DEFAULT 'free'"))
+                if "plan_expires_at" not in user_cols:
+                    conn.execute(text("ALTER TABLE user_profiles ADD COLUMN plan_expires_at TIMESTAMP WITH TIME ZONE"))
+                if "extra_run_credits" not in user_cols:
+                    conn.execute(text("ALTER TABLE user_profiles ADD COLUMN extra_run_credits INTEGER NOT NULL DEFAULT 0"))
+                if "extra_cv_credits" not in user_cols:
+                    conn.execute(text("ALTER TABLE user_profiles ADD COLUMN extra_cv_credits INTEGER NOT NULL DEFAULT 0"))
     except Exception as schema_err:
         logger.warning("Startup schema alignment check skipped: %s", schema_err)
 

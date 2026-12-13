@@ -42,3 +42,7 @@ services:
         value: "JobPilot AI <onboarding@resend.dev>"
       - key: GOOGLE_CLIENT_ID
         sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false

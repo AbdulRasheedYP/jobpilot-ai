@@ -60,6 +60,8 @@ class JobResponse(BaseModel):
     validation_steps: List[Dict[str, Any]] = Field(default_factory=list)
     is_applied: bool = False
     is_saved: bool = False
+    is_locked: bool = False
+    locked_reason: Optional[str] = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -76,6 +78,8 @@ class JobListResponse(BaseModel):
     page: int
     size: int
     pages: int
+    unlocked_limit: Optional[int] = None
+    locked_count: int = 0
 
 
 class JobSyncRequest(BaseModel):

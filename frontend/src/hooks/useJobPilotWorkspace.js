@@ -99,6 +99,10 @@ export function useJobPilotWorkspace(showToast) {
   const [profileForm, setProfileForm] = useState(INITIAL_PROFILE_FORM);
   const [prefForm, setPrefForm] = useState(INITIAL_PREF_FORM);
   const [prefErrors, setPrefErrors] = useState({});
+  const [planStatus, setPlanStatus] = useState(null);
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const [upgradeReason, setUpgradeReason] = useState('');
+  const [lockedJobsCount, setLockedJobsCount] = useState(0);
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [newSkillInput, setNewSkillInput] = useState('');
@@ -245,6 +249,25 @@ export function useJobPilotWorkspace(showToast) {
     setAgentLogs(Array.isArray(run.events) ? run.events : []);
   };
 
+  const openUpgradeModal = (reason = '') => {
+    setUpgradeReason(reason || '');
+    setUpgradeModalOpen(true);
+  };
+
+  const fetchPlanStatus = async () => {
+    try {
+      const res = await authFetch('/billing/status');
+      if (res && res.ok) {
+        const data = await res.json();
+        setPlanStatus(data);
+        return data;
+      }
+    } catch (e) {
+      console.error('Fetch billing status error:', e);
+    }
+    return null;
+  };
+
   const fetchJobs = async (onlyValidated = validatedOnly, silent = false) => {
     try {
       if (!silent) setJobsLoading(true);
@@ -252,6 +275,7 @@ export function useJobPilotWorkspace(showToast) {
       if (res && res.ok) {
         const data = await res.json();
         setJobs(data.items || (Array.isArray(data) ? data : []));
+        setLockedJobsCount(Number(data.locked_count || 0));
       }
     } catch (e) {
       console.error('Fetch jobs error:', e);
@@ -362,6 +386,7 @@ export function useJobPilotWorkspace(showToast) {
         fetchProfile(),
         fetchResumes(),
         fetchMetaOptions(),
+        fetchPlanStatus(),
       ]);
     } finally {
       setInitialLoading(false);
@@ -439,10 +464,14 @@ export function useJobPilotWorkspace(showToast) {
         const data = await res.json();
         showToast('CV parsed! Profile draft auto-filled. Configure your search settings and start the Agent Cycle.', 'success');
         if (data?.id) setSelectedResume(data);
-        await Promise.all([fetchResumes(), fetchProfile(), fetchPreferences()]);
+        await Promise.all([fetchResumes(), fetchProfile(), fetchPreferences(), fetchPlanStatus()]);
       } else {
         const err = await res?.json().catch(() => ({}));
-        showToast(extractErrorMessage(err, 'Failed to parse CV.'), 'error');
+        const msg = extractErrorMessage(err, 'Failed to parse CV.');
+        if (res?.status === 402 || err?.detail?.error?.upgrade_required) {
+          openUpgradeModal(msg);
+        }
+        showToast(msg, 'warning');
       }
     } catch (err) {
       showToast('Error uploading CV: ' + err.message, 'error');
@@ -574,7 +603,7 @@ export function useJobPilotWorkspace(showToast) {
           setIsRunning(true);
         } else {
           setIsRunning(false);
-          await Promise.all([fetchJobs(validatedOnly), fetchDashboard(), fetchRunsAndLogs()]);
+          await Promise.all([fetchJobs(validatedOnly), fetchDashboard(), fetchRunsAndLogs(), fetchPlanStatus()]);
           if (data.status === 'FAILED') {
             showToast(data.error_summary || 'Validation run finished with errors.', 'error');
           } else {
@@ -583,8 +612,14 @@ export function useJobPilotWorkspace(showToast) {
         }
       } else {
         setIsRunning(false);
-        await fetchRunsAndLogs();
-        showToast(data.detail || 'Failed to start agent cycle.', 'error');
+        await Promise.all([fetchRunsAndLogs(), fetchPlanStatus()]);
+        const msg = extractErrorMessage(data, 'Failed to start agent cycle.');
+        if (res?.status === 402 || data?.detail?.error?.upgrade_required) {
+          openUpgradeModal(msg);
+          showToast(msg, 'warning');
+        } else {
+          showToast(msg, 'error');
+        }
         setActiveTab('agent');
       }
     } catch (e) {
@@ -898,5 +933,14 @@ export function useJobPilotWorkspace(showToast) {
     handleSubmitApplication,
     handleCopyResume,
     handleChangePassword,
+    planStatus,
+    lockedJobsCount,
+    upgradeModalOpen,
+    setUpgradeModalOpen,
+    upgradeReason,
+    openUpgradeModal,
+    fetchPlanStatus,
+    fetchJobs,
+    validatedOnly,
   };
 }

@@ -10,6 +10,7 @@ from backend.app.api.v1.endpoints import (
     applications,
     agent,
     meta,
+    billing,
 )
 
 api_router = APIRouter()
@@ -23,3 +24,4 @@ api_router.include_router(matches.router)
 api_router.include_router(applications.router)
 api_router.include_router(agent.router)
 api_router.include_router(meta.router)
+api_router.include_router(billing.router)
