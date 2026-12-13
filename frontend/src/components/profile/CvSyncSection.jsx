@@ -42,11 +42,12 @@ export default function CvSyncSection({
             Supports PDF, DOCX, and TXT files up to 10MB. Zero embellishment guaranteed.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={uploadingResume}
-          className="px-5 py-2.5 bg-[#0F766E] hover:bg-teal-800 disabled:opacity-60 text-white font-bold text-xs rounded-xl inline-flex items-center gap-2 cursor-pointer shadow-sm shadow-teal-900/15 transition-all"
+        <label
+          htmlFor="cv-file-upload"
+          aria-disabled={uploadingResume}
+          className={`px-5 py-2.5 bg-[#0F766E] hover:bg-teal-800 text-white font-bold text-xs rounded-xl inline-flex items-center gap-2 shadow-sm shadow-teal-900/15 transition-all ${
+            uploadingResume ? 'opacity-60 pointer-events-none' : 'cursor-pointer'
+          }`}
         >
           {uploadingResume ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
           <span>
@@ -56,7 +57,7 @@ export default function CvSyncSection({
               ? 'Upload Replacement CV'
               : 'Select CV File'}
           </span>
-        </button>
+        </label>
       </div>
 
       {list.length > 0 && (

@@ -24,9 +24,17 @@ async def save_and_parse_resume(
     file: UploadFile,
 ) -> Resume:
     """Save uploaded CV to disk, extract text, parse structured facts with LLM, and persist to DB."""
-    # Validate extension
+    # Validate extension (with MIME fallback for iOS Files/Safari uploads without extensions)
     file_name = file.filename or "uploaded_resume.pdf"
     ext = os.path.splitext(file_name)[1].lower().replace(".", "")
+    if not ext and file.content_type:
+        ct = file.content_type.lower()
+        if "pdf" in ct:
+            ext = "pdf"
+        elif "wordprocessingml" in ct or "msword" in ct:
+            ext = "docx"
+        elif "text/plain" in ct:
+            ext = "txt"
     if ext not in ["pdf", "txt", "docx", "md"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -39,6 +47,11 @@ async def save_and_parse_resume(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="The uploaded file is empty.",
+        )
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file exceeds the 10MB size limit.",
         )
 
     # Save via unified storage service (local copy + Cloudinary if configured)

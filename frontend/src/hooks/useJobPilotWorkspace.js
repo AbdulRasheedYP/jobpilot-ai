@@ -416,10 +416,22 @@ export function useJobPilotWorkspace(showToast) {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (file.size === 0) {
+      showToast('Selected file appears empty. If stored in iCloud, open it in Files first to download.', 'error');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('CV file must be 10MB or smaller.', 'error');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
     setUploadingResume(true);
-    showToast(`Parsing ${file.name} without hallucination...`, 'info');
+    showToast(`Parsing ${file.name || 'CV'} without hallucination...`, 'info');
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append('file', file, file.name || 'resume.pdf');
 
     try {
       const res = await authFetch('/resumes', { method: 'POST', body: formData });
@@ -430,7 +442,7 @@ export function useJobPilotWorkspace(showToast) {
         await Promise.all([fetchResumes(), fetchProfile(), fetchPreferences()]);
       } else {
         const err = await res?.json().catch(() => ({}));
-        showToast(err?.detail || 'Failed to parse CV.', 'error');
+        showToast(extractErrorMessage(err, 'Failed to parse CV.'), 'error');
       }
     } catch (err) {
       showToast('Error uploading CV: ' + err.message, 'error');
