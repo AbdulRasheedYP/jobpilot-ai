@@ -47,13 +47,13 @@ export default function AuthShowcasePanel() {
   }, []);
 
   return (
-    <div className="lg:col-span-5 bg-slate-950 text-white p-8 sm:p-12 lg:p-14 flex flex-col justify-between relative overflow-hidden">
+    <div className="order-2 lg:order-1 lg:col-span-5 bg-slate-950 text-white px-6 py-8 sm:px-12 sm:py-12 lg:px-14 lg:py-14 flex flex-col justify-between relative overflow-hidden">
       <div className="absolute -top-32 -right-32 w-80 h-80 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
       <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-teal-500/10 blur-3xl pointer-events-none" />
 
-      <div className="relative z-10 max-w-md space-y-10">
-        {/* Brand */}
-        <div className="flex items-center gap-3">
+      <div className="relative z-10 max-w-md space-y-6 sm:space-y-10">
+        {/* Brand (Desktop — mobile brand badge sits above form) */}
+        <div className="hidden lg:flex items-center gap-3">
           <div className="bg-emerald-500 text-white p-2.5 rounded-xl shadow-lg shadow-emerald-500/25">
             <Bot className="w-6 h-6" />
           </div>

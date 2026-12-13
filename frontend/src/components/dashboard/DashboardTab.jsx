@@ -67,50 +67,50 @@ export default function DashboardTab({
   return (
     <div className="flex flex-col gap-6">
       {/* KPI Metrics Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Validated Matches</span>
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Validated Matches</span>
+            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
           </div>
-          <div className="flex items-baseline justify-between mt-3">
-            <span className="text-3xl font-extrabold text-slate-900">{kpis.total_matches}</span>
-            <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${hasEverRun ? 'text-emerald-700 bg-emerald-50' : 'text-slate-500 bg-slate-100'}`}>
-              {hasEverRun ? '3-Layer Verified' : 'Pending Run'}
+          <div className="flex flex-wrap items-baseline justify-between gap-1 mt-2.5 sm:mt-3">
+            <span className="text-2xl sm:text-3xl font-extrabold text-slate-900">{kpis.total_matches}</span>
+            <span className={`text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-md ${hasEverRun ? 'text-emerald-700 bg-emerald-50' : 'text-slate-500 bg-slate-100'}`}>
+              {hasEverRun ? '3-Layer Verified' : 'Pending'}
             </span>
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Strong Fits (≥80%)</span>
-            <Sparkles className="w-4 h-4 text-emerald-600" />
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Strong Fits (≥80%)</span>
+            <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
           </div>
-          <div className="flex items-baseline justify-between mt-3">
-            <span className="text-3xl font-extrabold text-emerald-600">{kpis.strong_matches}</span>
-            <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">Top Priority</span>
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Applications Tracked</span>
-            <Briefcase className="w-4 h-4 text-blue-600" />
-          </div>
-          <div className="flex items-baseline justify-between mt-3">
-            <span className="text-3xl font-extrabold text-blue-600">{kpis.applied_confirmed}</span>
-            <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">Applied Self</span>
+          <div className="flex flex-wrap items-baseline justify-between gap-1 mt-2.5 sm:mt-3">
+            <span className="text-2xl sm:text-3xl font-extrabold text-emerald-600">{kpis.strong_matches}</span>
+            <span className="text-[10px] sm:text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">Top Priority</span>
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Confirmed Skills</span>
-            <Zap className="w-4 h-4 text-amber-500" />
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Applications</span>
+            <Briefcase className="w-4 h-4 text-blue-600 shrink-0" />
           </div>
-          <div className="flex items-baseline justify-between mt-3">
-            <span className="text-3xl font-extrabold text-slate-800">{skillsCount}</span>
-            <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${skillsCount > 0 ? 'text-emerald-700 bg-emerald-50' : 'text-amber-700 bg-amber-50'}`}>
+          <div className="flex flex-wrap items-baseline justify-between gap-1 mt-2.5 sm:mt-3">
+            <span className="text-2xl sm:text-3xl font-extrabold text-blue-600">{kpis.applied_confirmed}</span>
+            <span className="text-[10px] sm:text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">Applied Self</span>
+          </div>
+        </div>
+
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Confirmed Skills</span>
+            <Zap className="w-4 h-4 text-amber-500 shrink-0" />
+          </div>
+          <div className="flex flex-wrap items-baseline justify-between gap-1 mt-2.5 sm:mt-3">
+            <span className="text-2xl sm:text-3xl font-extrabold text-slate-800">{skillsCount}</span>
+            <span className={`text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-md ${skillsCount > 0 ? 'text-emerald-700 bg-emerald-50' : 'text-amber-700 bg-amber-50'}`}>
               {skillsCount > 0 ? 'Profile Ready' : 'Needs CV'}
             </span>
           </div>
@@ -119,7 +119,7 @@ export default function DashboardTab({
 
       {/* Onboarding Stepper OR Validated Matches Grid */}
       {!hasEverRun ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
               <h2 className="text-base font-bold text-slate-900">Get Started in 3 Simple Steps</h2>

@@ -65,14 +65,14 @@ export default function ApplicationDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn"
       onClick={(e) => {
         if (e.target === e.currentTarget) setViewingApp(null);
       }}
     >
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-3xl w-full flex flex-col max-h-[90vh] overflow-hidden">
+      <div className="bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl max-w-3xl w-full flex flex-col max-h-[92vh] sm:max-h-[90vh] overflow-hidden">
         {/* Modal Header */}
-        <div className="p-6 border-b border-slate-200 flex items-start justify-between bg-slate-50/50">
+        <div className="p-4 sm:p-6 border-b border-slate-200 flex items-start justify-between bg-slate-50/50">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-lg font-bold text-slate-900">
@@ -277,12 +277,12 @@ export default function ApplicationDetailModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 border-t border-slate-200 flex items-center justify-between bg-white">
-          <span className="text-xs text-slate-500 flex items-center gap-1.5">
+        <div className="p-3.5 sm:p-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
+          <span className="hidden sm:flex text-xs text-slate-500 items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             <span>Verified with Zero-Hallucination Policy</span>
           </span>
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center justify-end space-x-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setViewingApp(null)}

@@ -5,7 +5,7 @@
 [![React](https://img.shields.io/badge/React-18.3-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![PostgreSQL](https://img.shields.io/badge/Neon-PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://neon.tech/)
 [![Pytest](https://img.shields.io/badge/Pytest-90%2F90%20Passed-10B981)](#testing)
-[![Vitest](https://img.shields.io/badge/Vitest-3%2F3%20Passed-6E9F18)](#testing)
+[![Vitest](https://img.shields.io/badge/Vitest-5%2F5%20Passed-6E9F18)](#testing)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B)](https://opensource.org/licenses/MIT)
 
 **Multi-tenant SaaS platform for real-time worldwide job discovery, deterministic 3-layer eligibility validation, and CV-grounded application tracking — built with zero mock data and zero AI hallucination.**
@@ -136,7 +136,7 @@ npm test --prefix frontend
 npm run build --prefix frontend
 ```
 
-Verified status: **`90 passed, 0 warnings`** (Backend Pytest) | **`3 passed`** (Frontend Vitest) | **`0 errors`** (Vite Production Build).
+Verified status: **`90 passed, 0 warnings`** (Backend Pytest) | **`5 passed`** (Frontend Vitest) | **`0 errors`** (Vite Production Build).
 
 ---
 

@@ -67,7 +67,7 @@ export default function OtpBoxInput({ value = '', onChange, disabled = false, au
   };
 
   return (
-    <div className="grid grid-cols-6 gap-2 sm:gap-2.5" onPaste={handlePaste}>
+    <div className="grid grid-cols-6 gap-1.5 sm:gap-2.5" onPaste={handlePaste}>
       {digits.map((digit, idx) => {
         const filled = Boolean(digit);
         return (
@@ -86,7 +86,7 @@ export default function OtpBoxInput({ value = '', onChange, disabled = false, au
             onChange={(e) => handleChange(idx, e)}
             onKeyDown={(e) => handleKeyDown(idx, e)}
             onFocus={(e) => e.target.select()}
-            className={`h-11 sm:h-12 w-full rounded-xl border text-center font-mono text-base sm:text-lg font-bold transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+            className={`h-10 sm:h-12 w-full rounded-xl border text-center font-mono text-base sm:text-lg font-bold transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
               filled
                 ? 'border-emerald-500 bg-emerald-50/40 text-emerald-950 shadow-2xs'
                 : 'border-slate-200 bg-slate-50/80 text-slate-900 hover:border-slate-300 focus:border-emerald-500 focus:bg-white'

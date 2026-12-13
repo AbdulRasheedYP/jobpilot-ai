@@ -61,12 +61,12 @@ export default function JobsTab({
   }, [jobs, searchTerm, remoteFilter, hideApplied, strongOnly, savedOnly, sortBy]);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+    <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4 sm:space-y-5">
       {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-emerald-600" />
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
             <span>Step 4: Validated Real Jobs ({filteredJobs.length})</span>
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -74,11 +74,11 @@ export default function JobsTab({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => onToggleValidatedOnly(!validatedOnly)}
-            className={`px-3 py-2 text-xs font-semibold rounded-xl border flex items-center gap-1.5 cursor-pointer transition-all ${
+            className={`flex-1 sm:flex-none justify-center px-3 py-2 text-xs font-semibold rounded-xl border flex items-center gap-1.5 cursor-pointer transition-all ${
               validatedOnly
                 ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                 : 'bg-amber-50 border-amber-200 text-amber-800'
@@ -86,12 +86,12 @@ export default function JobsTab({
             title="Toggle between strictly validated matches and all evaluated jobs"
           >
             <Filter className="w-3.5 h-3.5" />
-            <span>{validatedOnly ? 'Validated Matches Only' : 'Showing All Evaluated'}</span>
+            <span>{validatedOnly ? 'Validated Only' : 'All Evaluated'}</span>
           </button>
 
           <button
             onClick={() => setActiveTab('agent')}
-            className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer"
+            className="flex-1 sm:flex-none justify-center px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer"
           >
             <Sliders className="w-3.5 h-3.5" />
             <span>Refine Search</span>
@@ -288,8 +288,8 @@ export default function JobsTab({
                     )}
                   </div>
 
-                  <div className="flex md:flex-col items-center md:items-end justify-between md:justify-center gap-3 border-t md:border-t-0 pt-3 md:pt-0 shrink-0">
-                    <div className="text-right">
+                  <div className="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end justify-between md:justify-center gap-3 border-t md:border-t-0 pt-3 md:pt-0 shrink-0">
+                    <div className="flex sm:block items-baseline justify-between md:text-right">
                       <div
                         className={`text-2xl font-black ${
                           fitScore && fitScore >= 80
@@ -304,7 +304,7 @@ export default function JobsTab({
                       <span className="text-[11px] text-slate-500 font-medium">CV Match Score</span>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row md:flex-col items-stretch gap-2">
+                    <div className="flex flex-col sm:flex-row md:flex-col items-stretch gap-2 w-full sm:w-auto">
                       <div className="flex items-center gap-1.5">
                         {applyUrl && (
                           <a

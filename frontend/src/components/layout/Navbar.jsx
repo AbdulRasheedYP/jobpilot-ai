@@ -16,12 +16,12 @@ import {
 } from 'lucide-react';
 
 const MENU_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard', desc: 'Workspace Overview & Quick Stats', icon: LayoutDashboard },
-  { id: 'profile', label: '1. CV & Profile', desc: 'Upload CV & Verify Candidate Facts', icon: UserCheck, stepKey: 'hasProfile' },
-  { id: 'agent', label: '2. Search & Rules', desc: 'Roles, Locations & Precision Thresholds', icon: Sliders, stepKey: 'hasSearch' },
-  { id: 'execution', label: '3. Agent Execution', desc: 'Live Wave Pipeline & Execution History', icon: Activity, runItem: true, stepKey: 'hasJobs' },
-  { id: 'jobs', label: '4. Validated Jobs', desc: 'Pre-Screened Real Jobs With Official Links', icon: Briefcase, countKey: 'jobsCount' },
-  { id: 'applications', label: '5. Applications', desc: 'Submitted & Self-Tracked Applications', icon: CheckCircle2, countKey: 'appsCount' },
+  { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', desc: 'Workspace Overview & Quick Stats', icon: LayoutDashboard },
+  { id: 'profile', label: '1. CV & Profile', shortLabel: 'CV', desc: 'Upload CV & Verify Candidate Facts', icon: UserCheck, stepKey: 'hasProfile' },
+  { id: 'agent', label: '2. Search & Rules', shortLabel: 'Search', desc: 'Roles, Locations & Precision Thresholds', icon: Sliders, stepKey: 'hasSearch' },
+  { id: 'execution', label: '3. Agent Execution', shortLabel: 'Agent', desc: 'Live Wave Pipeline & Execution History', icon: Activity, runItem: true, stepKey: 'hasJobs' },
+  { id: 'jobs', label: '4. Validated Jobs', shortLabel: 'Jobs', desc: 'Pre-Screened Real Jobs With Official Links', icon: Briefcase, countKey: 'jobsCount' },
+  { id: 'applications', label: '5. Applications', shortLabel: 'Apps', desc: 'Submitted & Self-Tracked Applications', icon: CheckCircle2, countKey: 'appsCount' },
 ];
 
 export default function Navbar({
@@ -209,12 +209,12 @@ export default function Navbar({
       )}
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="bg-white/95 backdrop-blur-xs border-b border-slate-200 sticky top-0 z-20 h-14 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="bg-white/95 backdrop-blur-xs border-b border-slate-200 sticky top-0 z-20 h-14 px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="md:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+              className="md:hidden p-2 -ml-1.5 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer shrink-0"
               aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
@@ -231,33 +231,70 @@ export default function Navbar({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             {isRunning ? (
               <button
                 type="button"
                 onClick={() => handleSelectTab('execution')}
-                className="flex items-center gap-1.5 text-xs px-3 py-1 rounded-full border bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-800 cursor-pointer transition-colors"
+                className="flex items-center gap-1.5 text-xs px-2.5 sm:px-3 py-1 rounded-full border bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-800 cursor-pointer transition-colors"
                 title="Open live agent execution progress"
               >
                 <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                <span className="font-semibold sm:hidden">Live</span>
                 <span className="font-semibold hidden sm:inline">Validating Live Jobs...</span>
               </button>
             ) : initialLoading ? (
-              <div className="flex items-center gap-1.5 text-xs px-3 py-1 rounded-full border bg-slate-50 border-slate-200 text-slate-600">
+              <div className="flex items-center gap-1.5 text-xs px-2.5 sm:px-3 py-1 rounded-full border bg-slate-50 border-slate-200 text-slate-600">
                 <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                <span className="font-semibold sm:hidden">Sync</span>
                 <span className="font-semibold hidden sm:inline">Syncing Workspace...</span>
               </div>
             ) : null}
-            <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full font-semibold">
+            <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 sm:px-2.5 py-1 rounded-full font-semibold">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span className="hidden sm:inline">Verified Real Feeds</span>
             </div>
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 pb-24 sm:py-6 md:pb-8 flex flex-col gap-5 sm:gap-6">
           {children}
         </main>
+
+        {/* Native Mobile Bottom Navigation Bar */}
+        <nav
+          aria-label="Mobile Navigation"
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1 py-1.5 grid grid-cols-6 gap-0.5 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]"
+        >
+          {MENU_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            const count = item.countKey ? counts[item.countKey] : null;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectTab(item.id)}
+                className={`relative flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold transition-colors cursor-pointer ${
+                  active ? 'text-emerald-700 bg-emerald-50/80 font-bold' : 'text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                <div className="relative">
+                  <Icon className={`w-4 h-4 ${active ? 'text-emerald-600' : 'text-slate-400'}`} />
+                  {item.runItem && isRunning && (
+                    <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+                  )}
+                  {!item.runItem && count > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[14px] h-[14px] px-1 rounded-full bg-emerald-600 text-white text-[9px] font-bold flex items-center justify-center">
+                      {count > 99 ? '99+' : count}
+                    </span>
+                  )}
+                </div>
+                <span className="mt-0.5 truncate max-w-full px-0.5">{item.shortLabel}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
     </div>
   );

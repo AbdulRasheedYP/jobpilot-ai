@@ -35,10 +35,10 @@ export default function ApplicationsTab({
   }, [applications, stageFilter]);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+    <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Step 5: Applications Tracker</h2>
+          <h2 className="text-base sm:text-lg font-bold text-slate-900">Step 5: Applications Tracker</h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Track every applied job, update interview progress stages, and record notes.
           </p>
@@ -92,7 +92,136 @@ export default function ApplicationsTab({
         </div>
       )}
 
-      <div className="overflow-x-auto">
+      {/* Mobile Card List (clean zero-horizontal-scroll UX on phones) */}
+      <div className="md:hidden space-y-3">
+        {initialLoading || appsLoading ? (
+          <TableSkeleton rows={3} />
+        ) : filteredApps.length > 0 ? (
+          filteredApps.map((app) => {
+            const jobTitle = app.job?.title || 'Software Developer';
+            const company = app.job?.company_name || 'Employer';
+            const sourceName = app.source_name || app.job?.source_name || 'Portal';
+            const currentStage = String(app.pipeline_stage || 'APPLIED').toUpperCase();
+            const stageMeta =
+              STAGE_OPTIONS.find((s) => s.id === currentStage) || STAGE_OPTIONS[0];
+            const dateLabel = app.submitted_at
+              ? new Date(app.submitted_at).toLocaleDateString()
+              : app.created_at
+              ? new Date(app.created_at).toLocaleDateString()
+              : 'Pending';
+
+            return (
+              <div
+                key={app.id}
+                className="p-4 rounded-xl border border-slate-200 bg-slate-50/40 space-y-3 text-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-slate-900 text-sm leading-snug">{jobTitle}</h3>
+                    <p className="text-slate-500 mt-0.5">
+                      {company} • {dateLabel}
+                    </p>
+                  </div>
+                  <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200">
+                    <Globe className="w-2.5 h-2.5" />
+                    <span>{sourceName}</span>
+                  </span>
+                </div>
+
+                {app.notes && (
+                  <p className="text-[11px] text-slate-600 bg-white px-2.5 py-1.5 rounded-lg border border-slate-100 line-clamp-2">
+                    {app.notes}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  {handleUpdateApplication ? (
+                    <select
+                      disabled={updatingAppId === app.id}
+                      value={STAGE_OPTIONS.some((s) => s.id === currentStage) ? currentStage : 'APPLIED'}
+                      onChange={(e) =>
+                        handleUpdateApplication(app.id, { pipeline_stage: e.target.value })
+                      }
+                      className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer disabled:opacity-60 ${stageMeta.cls}`}
+                    >
+                      {STAGE_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${stageMeta.cls}`}>
+                      {stageMeta.label}
+                    </span>
+                  )}
+
+                  <div className="flex items-center gap-1.5">
+                    {(app.job?.application_url || app.job?.canonical_url) && (
+                      <a
+                        href={app.job.application_url || app.job.canonical_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="py-1.5 px-2.5 bg-white border border-slate-200 text-slate-700 font-semibold text-[11px] rounded-lg inline-flex items-center gap-1"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        <span>Apply</span>
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViewingApp(app);
+                        setModalTab('notes');
+                      }}
+                      className="py-1.5 px-2.5 bg-white border border-slate-200 text-slate-700 font-semibold text-[11px] rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Eye className="w-3 h-3" />
+                      <span>Notes</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingAppId === app.id}
+                      onClick={() => handleDeleteApplication(app.id, app.job_id)}
+                      className="p-1.5 bg-white border border-slate-200 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer"
+                      aria-label="Remove application"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        ) : applications.length > 0 ? (
+          <div className="py-8 text-center text-xs text-slate-500">
+            No applications in this stage.{' '}
+            <button
+              type="button"
+              onClick={() => setStageFilter('ALL')}
+              className="text-emerald-600 font-semibold hover:underline cursor-pointer"
+            >
+              Show All
+            </button>
+          </div>
+        ) : (
+          <div className="py-8 text-center text-xs text-slate-500 space-y-3">
+            <p>No applications tracked yet. Apply from Validated Jobs to track progress here.</p>
+            {setActiveTab && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('jobs')}
+                className="px-4 py-2 bg-emerald-600 text-white font-semibold text-xs rounded-xl cursor-pointer"
+              >
+                Go to Validated Jobs
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Desktop Table View */}
+      <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 text-slate-600 uppercase tracking-wider font-semibold border-b border-slate-200">
             <tr>

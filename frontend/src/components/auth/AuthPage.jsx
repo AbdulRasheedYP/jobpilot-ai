@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, AlertCircle, CheckCircle2, Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { ArrowLeft, AlertCircle, Bot, CheckCircle2, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import AuthShowcasePanel from './AuthShowcasePanel';
 import OtpBoxInput from './OtpBoxInput';
 import {
@@ -87,10 +87,12 @@ export default function AuthPage({ onAuthSuccess }) {
         },
       });
       googleBtnRef.current.innerHTML = '';
+      const containerWidth = googleBtnRef.current.parentElement?.clientWidth || 320;
+      const btnWidth = Math.max(240, Math.min(356, containerWidth));
       window.google.accounts.id.renderButton(googleBtnRef.current, {
         theme: 'outline',
         size: 'large',
-        width: 356,
+        width: btnWidth,
         text: mode === 'register' ? 'signup_with' : 'signin_with',
         shape: 'rectangular',
       });
@@ -227,8 +229,21 @@ export default function AuthPage({ onAuthSuccess }) {
     <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-white animate-fadeIn">
       <AuthShowcasePanel />
 
-      <div className="lg:col-span-7 flex items-center justify-center p-6 sm:p-12 bg-slate-50/40">
-        <div className="w-full max-w-[390px] bg-white rounded-2xl border border-slate-200/80 p-7 sm:p-8 shadow-xs animate-slideUpFade">
+      <div className="order-1 lg:order-2 lg:col-span-7 flex flex-col items-center justify-center px-4 py-7 sm:p-10 lg:p-12 bg-slate-50/40">
+        {/* Compact Mobile Brand Header (visible < lg) */}
+        <div className="lg:hidden flex items-center gap-2.5 mb-5">
+          <div className="bg-emerald-500 text-white p-2 rounded-xl shadow-md shadow-emerald-500/25">
+            <Bot className="w-5 h-5" />
+          </div>
+          <div>
+            <span className="text-lg font-extrabold tracking-tight text-slate-900">JobPilot AI</span>
+            <p className="text-[10px] font-semibold text-emerald-600 uppercase tracking-wider">
+              Worldwide Job Search SaaS
+            </p>
+          </div>
+        </div>
+
+        <div className="w-full max-w-[390px] bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-8 shadow-xs animate-slideUpFade">
           {(mode === 'login' || mode === 'register') && (
             <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-6">
               <button

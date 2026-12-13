@@ -157,7 +157,7 @@ export default function AgentExecutionTab({
                   {formatDuration(durationSeconds)}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 truncate mt-0.5">
+              <p className="text-xs text-slate-500 line-clamp-2 sm:truncate mt-0.5">
                 {isRunning
                   ? latestLog?.message || 'Planning targeted queries & scanning real job APIs...'
                   : runStatus === 'STOPPED'
