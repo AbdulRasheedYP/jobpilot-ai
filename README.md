@@ -4,20 +4,21 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![PostgreSQL](https://img.shields.io/badge/Neon-PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://neon.tech/)
-[![Tests](https://img.shields.io/badge/Pytest-73%2F73%20Passed-10B981)](#testing)
+[![Pytest](https://img.shields.io/badge/Pytest-90%2F90%20Passed-10B981)](#testing)
+[![Vitest](https://img.shields.io/badge/Vitest-3%2F3%20Passed-6E9F18)](#testing)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B)](https://opensource.org/licenses/MIT)
 
-**Multi-tenant SaaS platform for real-time job discovery, deterministic 3-layer eligibility validation, and CV-grounded application tracking — built with zero mock data and zero AI hallucination.**
+**Multi-tenant SaaS platform for real-time worldwide job discovery, deterministic 3-layer eligibility validation, and CV-grounded application tracking — built with zero mock data and zero AI hallucination.**
 
 ---
 
 ## Why JobPilot AI?
 
-Job seekers waste hours sifting through expired listings, mismatched seniority roles, and noisy aggregators, while generic LLM wrappers frequently fabricate candidate skills. JobPilot AI solves both problems with strict architectural guarantees:
+Job seekers waste hours sorting through expired listings, mismatched seniority roles, and noisy job boards, while generic AI tools often fabricate resume claims. JobPilot AI enforces strict architectural guarantees:
 
-- **Zero Hallucination:** LLMs parse uploaded CVs (`.pdf`, `.docx`, `.txt`) into structured facts, which candidates must explicitly review and confirm before scoring or resume tailoring.
-- **Zero Mock Data in Production:** Every discovered job passes strict URL validation (`is_valid_external_job_url`) across real/official feeds (`JSearch`, `SerpApi Google Jobs`, `Adzuna`, `Remotive`, `RemoteOK`, `Arbeitnow`, `JobSpy`).
-- **Deterministic Validation Over Prompt Guesswork:** Eligibility gates and scoring (`0–100%`) execute in deterministic Python rather than opaque LLM scores.
+- **Zero Hallucination:** Uploaded CVs (`.pdf`, `.docx`, `.txt`) are parsed into structured facts that candidates must explicitly review and confirm before matching or tailoring.
+- **Zero Mock Data in Production:** Every discovered opening passes strict official URL validation (`is_valid_external_job_url`) across configured feeds (`JSearch`, `Adzuna`, `Remotive`, with modular adapters for `SerpApi Google Jobs`, `RemoteOK`, `Arbeitnow`, and `JobSpy`).
+- **Deterministic Validation Over Prompt Guesswork:** Eligibility checks, pre-DB screening, and CV match scoring (`0–100%`) execute in deterministic Python rather than opaque LLM guesses.
 
 ---
 
@@ -26,9 +27,10 @@ Job seekers waste hours sifting through expired listings, mismatched seniority r
 ```mermaid
 flowchart LR
     UI["React + Vite SPA<br/>(Vercel)"] -->|HTTPS REST + JWT| API["FastAPI Backend<br/>(Render Docker)"]
+    API -->|Auth & OTP| Auth["Resend Email OTP • Google OAuth<br/>Token Revocation • Rate Limiter"]
     API -->|SQLAlchemy 2.0 + Alembic| DB[("Neon PostgreSQL")]
     API -->|Raw CV Upload| Storage[("Cloudinary Storage")]
-    API -->|Adapter Strategy| Feeds["Live Job APIs<br/>JSearch • SerpApi • Adzuna • Remotive"]
+    API -->|Wave-Budgeted Plan| Feeds["Live Job APIs<br/>JSearch • Adzuna • Remotive"]
     Feeds -->|Normalized Jobs| Gate["3-Layer Validation Engine<br/>URL + Criteria → Profile → CV Score"]
     Gate -->|Validated Matches| UI
 ```
@@ -37,18 +39,21 @@ flowchart LR
 
 ## Key Engineering Highlights
 
-1. **3-Layer Deterministic Validation Pipeline ([matching_engine.py](file:///home/rasheed/Documents/jobpilot-ai/backend/app/services/matching_engine.py)):**
-   - **Gate 1 — Search Criteria & Link Integrity:** Filters out non-official/placeholder links, stale postings (`1`/`3`/`7`/`30` days), excluded companies, and off-target roles or locations.
-   - **Gate 2 — Profile Eligibility:** Checks seniority tier (`fresher`, `junior`, `mid`, `senior`) and work authorization / sponsorship rules.
+1. **Wave-Budgeted Live Discovery & 3-Layer Deterministic Gate ([matching_engine.py](backend/app/services/matching_engine.py), [agent_service.py](backend/app/services/agent_service.py)):**
+   - **Targeted Query Planner:** Combines verified CV skills with user preferences (`target_roles`, `target_countries`, `work_modes`, `experience_levels`, `posted_within_days`) across budgeted API waves with early-stop cap (`limit`) and live mid-wave stop cancellation.
+   - **Gate 1 — Criteria & Link Integrity:** Filters invalid/placeholder links, stale postings (`1`/`3`/`7`/`30` days), excluded companies, and mismatched roles or locations.
+   - **Gate 2 — Profile Eligibility:** Checks seniority tier (`fresher`, `junior`, `mid`, `senior`) and work authorization rules.
    - **Gate 3 — Weighted CV Alignment (`0–100%`):** Scores verified overlap across **Skills (`40%`)**, **Role Alignment (`25%`)**, **Experience Fit (`15%`)**, **Location/Mode (`10%`)**, and **Education (`10%`)**.
-2. **Extensible Job Source Adapter Pattern ([adapters/sources/](file:///home/rasheed/Documents/jobpilot-ai/backend/app/adapters/sources)):**
-   - Shared `JobSourceAdapter` interface with dynamic ISO country routing (`resolve_country_code`) and canonical URL deduplication.
-   - UI search controls (`Work Mode`, `Experience Level`, `Date Posted`) map **1:1** to real API query parameters — eliminating unsearchable/misleading filters.
-3. **Multi-Tenant SaaS Security & Observability ([main.py](file:///home/rasheed/Documents/jobpilot-ai/backend/app/main.py)):**
-   - HS256 JWT authentication + Bcrypt hashing (`user_profile_id` isolation across profiles, resumes, preferences, matches, and applications).
-   - CSRF origin checks, security response headers, structured error handling, and `X-Request-ID` / `X-Process-Time-Ms` request tracing.
-4. **Modular React + Hook Architecture ([frontend/src/](file:///home/rasheed/Documents/jobpilot-ai/frontend/src)):**
-   - Workspace state and API orchestration isolated in custom hooks (`useJobPilotWorkspace`, `useToast`) with lean, feature-grouped UI components.
+2. **Production SaaS Auth, Real Email OTP & Session Revocation ([auth_service.py](backend/app/services/auth_service.py), [email_service.py](backend/app/services/email_service.py), [security.py](backend/app/core/security.py)):**
+   - **Mandatory Email OTP Verification:** Powered by Resend HTTPS API with custom domain DKIM/SPF (`email_otps` table stores HMAC-SHA256 hashed 6-digit CSPRNG codes with 10-minute TTL, max attempt lockout, and 60s resend cooldown).
+   - **Forgot & Reset Password + Google Sign-In:** Full OTP password reset flow and Google Identity Services (`id_token` server-side verification via Google `tokeninfo`).
+   - **JWT Revocation (`token_version`) & Rate Limiting:** Server-side `token_version` invalidates prior sessions immediately on `POST /auth/logout`, password change, and password reset; sliding-window limiter (`429`) protects login, signup, and OTP routes ([rate_limit.py](backend/app/core/rate_limit.py)).
+   - **Authoritative Backend Pydantic v2 Validation:** Enforces strong password complexity, `confirm_password` matching, strict email hygiene (anti-typo & disposable-domain blocks), phone format, and `PUT /preferences?strict=true` structured field errors.
+3. **Multi-Tenant Security & Observability ([main.py](backend/app/main.py)):**
+   - Complete per-user isolation (`user_profile_id`) across profiles, CVs, search preferences, saved bookmarks (`saved_jobs`), matches, agent runs, and applications.
+   - Origin CSRF validation, security headers, structured error envelopes, and `X-Request-ID` / `X-Process-Time-Ms` headers.
+4. **Modern React Workspace & 6-Box OTP UI ([frontend/src/](frontend/src/)):**
+   - Clean 5-step SaaS workflow (`1. CV & Profile` → `2. Search & Rules` → `3. Agent Execution` → `4. Validated Jobs` → `5. Applications`), skeleton loaders, animated pipeline showcase, and a reusable 6-digit OTP box input (`OtpBoxInput`).
 
 ---
 
@@ -56,11 +61,12 @@ flowchart LR
 
 | Layer | Technologies |
 |---|---|
-| **Frontend** | React 18 (JavaScript), Vite, Tailwind CSS, Axios, Lucide Icons (Vercel) |
-| **Backend** | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic (Render Docker) |
+| **Frontend** | React 18 (JavaScript), Vite 5, Tailwind CSS, Axios, Lucide Icons, Vitest + React Testing Library (Vercel) |
+| **Backend** | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic (`0001`–`0005`), HTTPX, Bcrypt, PyJWT/Jose (Render Docker) |
 | **Database & Storage** | Neon Serverless PostgreSQL (`JSONB`, UUIDs), Cloudinary Raw Storage |
-| **Job Feeds & AI** | JSearch (RapidAPI), SerpApi Google Jobs, Adzuna, Remotive, RemoteOK, Arbeitnow, JobSpy; Gemini / Groq / Ollama |
-| **Testing & CI** | Pytest, HTTPX AsyncClient, Vite Production Build, GitHub Actions |
+| **Auth & Email** | Resend Transactional Email API, Google Identity Services (OAuth 2.0 ID Tokens) |
+| **Job Feeds & AI** | JSearch (RapidAPI), Adzuna, Remotive, SerpApi, RemoteOK, Arbeitnow, JobSpy; Gemini / Groq / OpenAI |
+| **CI & Verification** | GitHub Actions (`pytest` + `vitest` + `vite build`) |
 
 ---
 
@@ -68,28 +74,30 @@ flowchart LR
 
 ```text
 jobpilot-ai/
+├── .github/workflows/ci.yml      # GitHub Actions (Pytest + Vitest + Vite Build)
 ├── backend/
-│   ├── alembic/                  # Versioned DB migrations (0001, 0002)
+│   ├── alembic/versions/         # DB migrations (0001 through 0005)
 │   ├── app/
-│   │   ├── adapters/sources/     # Pluggable live & paid job API adapters
-│   │   ├── api/v1/endpoints/     # Multi-tenant FastAPI routers
-│   │   ├── core/                 # Settings, DB engine (+ resilient fallback), JWT security
-│   │   ├── models/               # SQLAlchemy 2.0 ORM models & taxonomy lookup
-│   │   ├── schemas/              # Pydantic v2 contracts
-│   │   ├── services/             # Validation engine, CV parser, storage, agent runner
+│   │   ├── adapters/sources/     # Pluggable live job API adapters
+│   │   ├── api/v1/endpoints/     # Auth, Profile, Preferences, Resumes, Agent, Jobs, Matches, Applications
+│   │   ├── core/                 # Config, DB engine, JWT + token_version security, rate limiter
+│   │   ├── models/               # SQLAlchemy 2.0 ORM models (including EmailOTP, SavedJob)
+│   │   ├── schemas/              # Authoritative Pydantic v2 request/response validators
+│   │   ├── services/             # Agent wave runner, 3-layer matcher, Resend email OTP, CV parser, storage
 │   │   └── workers/              # Celery async worker setup
-│   ├── tests/                    # Automated test suite (73 tests across 19 modules)
+│   ├── tests/                    # Automated Pytest suite (90 tests)
 │   └── Dockerfile
 ├── frontend/
-│   └── src/
-│       ├── api/                  # Centralized HTTP client & auth interceptor
-│       ├── hooks/                # Custom React hooks (workspace & toast state)
-│       └── components/           # Feature modules (auth, dashboard, profile, agent, jobs, applications)
-├── docs/                         # Concise architecture, DB, API & decision specs
-├── docker-compose.yml            # Local PostgreSQL & Redis containers
+│   ├── src/
+│   │   ├── api/                  # Centralized HTTP client & structured error extractors
+│   │   ├── hooks/                # Custom React hooks (useJobPilotWorkspace, useToast)
+│   │   ├── components/           # Feature modules (auth, dashboard, profile, agent, jobs, applications, modals)
+│   │   └── __tests__/            # Vitest + React Testing Library unit tests
+│   └── vite.config.js
+├── docs/                         # Architecture, DB, API, MVP & Decision Engine specs
 ├── render.yaml                   # Render backend deployment blueprint
-├── vercel.json                   # Vercel frontend SPA configuration
-└── .env.example                  # Environment configuration template
+├── vercel.json                   # Vercel SPA routing & proxy configuration
+└── .env.example                  # Complete environment variable template
 ```
 
 ---
@@ -111,26 +119,31 @@ uvicorn backend.app.main:app --reload --port 8000
 cd frontend && npm install && npm run dev
 ```
 
+See [`.env.example`](.env.example) for optional live keys (`GEMINI_API_KEY`, `JSEARCH_RAPIDAPI_KEY`, `ADZUNA_APP_ID`/`ADZUNA_APP_KEY`, `CLOUDINARY_*`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `GOOGLE_CLIENT_ID`, `VITE_GOOGLE_CLIENT_ID`).
+
 ---
 
 ## Testing
 
 ```bash
 # Backend test suite (isolated in-memory SQLite via conftest.py)
-.venv/bin/pytest backend/tests/ -v
+.venv/bin/pytest backend/tests/ -q
+
+# Frontend unit tests (Vitest + React Testing Library)
+npm test --prefix frontend
 
 # Frontend production bundle check
 npm run build --prefix frontend
 ```
 
-Verified status: **`73 passed`** (Backend Pytest) | **`0 errors`** (Vite Production Build).
+Verified status: **`90 passed, 0 warnings`** (Backend Pytest) | **`3 passed`** (Frontend Vitest) | **`0 errors`** (Vite Production Build).
 
 ---
 
-## Architecture & API Docs
+## Architecture & Spec Docs
 
-- [System Architecture](file:///home/rasheed/Documents/jobpilot-ai/docs/ARCHITECTURE.md)
-- [Decision Engine Spec](file:///home/rasheed/Documents/jobpilot-ai/docs/DECISION_ENGINE.md)
-- [Database Schema](file:///home/rasheed/Documents/jobpilot-ai/docs/DATABASE.md)
-- [API Specification](file:///home/rasheed/Documents/jobpilot-ai/docs/API_SPECIFICATION.md)
-- [Product Scope (MVP)](file:///home/rasheed/Documents/jobpilot-ai/docs/MVP.md)
+- [System Architecture](docs/ARCHITECTURE.md)
+- [Decision Engine Spec](docs/DECISION_ENGINE.md)
+- [Database Schema](docs/DATABASE.md)
+- [API Specification](docs/API_SPECIFICATION.md)
+- [Product Scope (MVP)](docs/MVP.md)

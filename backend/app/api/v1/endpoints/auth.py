@@ -122,3 +122,12 @@ def update_password(
 ):
     """Update password for the signed-in user after verifying current password."""
     return auth_service.change_password(db=db, user=current_user, payload=payload)
+
+
+@router.post("/logout", response_model=MessageResponse)
+def logout(
+    current_user: UserProfile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Invalidate active JWT sessions for the signed-in user."""
+    return auth_service.logout_user(db=db, user=current_user)

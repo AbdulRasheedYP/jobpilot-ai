@@ -4,7 +4,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 from backend.app.core.database import get_db
-from backend.app.core.security import decode_access_token
+from backend.app.core.security import decode_token_payload
 from backend.app.models.user_profile import UserProfile
 from backend.app.core.config import settings
 
@@ -27,17 +27,22 @@ def get_current_user(
     if not token:
         raise credentials_exception
 
-    user_id_str = decode_access_token(token)
-    if not user_id_str:
+    payload = decode_token_payload(token)
+    if not payload or not payload.get("sub"):
         raise credentials_exception
 
     try:
-        user_uuid = uuid.UUID(str(user_id_str))
+        user_uuid = uuid.UUID(str(payload["sub"]))
     except (ValueError, AttributeError):
         raise credentials_exception
 
     user = db.query(UserProfile).filter(UserProfile.id == user_uuid).first()
     if not user:
+        raise credentials_exception
+
+    token_tv = payload.get("tv", 1)
+    user_tv = getattr(user, "token_version", 1) or 1
+    if int(token_tv) != int(user_tv):
         raise credentials_exception
 
     return user

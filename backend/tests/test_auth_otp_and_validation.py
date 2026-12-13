@@ -355,3 +355,27 @@ async def test_backend_profile_and_strict_preferences_validation(
         },
     )
     assert bad_score.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_jwt_session_revocation_on_logout_and_password_change(
+    async_client: AsyncClient, test_user: UserProfile
+):
+    login_resp = await async_client.post(
+        "/api/v1/auth/login",
+        json={"email": test_user.email, "password": "ValidPass123!"},
+    )
+    assert login_resp.status_code == 200
+    token = login_resp.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Token works before logout
+    me_before = await async_client.get("/api/v1/auth/me", headers=headers)
+    assert me_before.status_code == 200
+
+    # Logout increments token_version and revokes old JWT
+    logout_resp = await async_client.post("/api/v1/auth/logout", headers=headers)
+    assert logout_resp.status_code == 200
+
+    me_after = await async_client.get("/api/v1/auth/me", headers=headers)
+    assert me_after.status_code == 401

@@ -131,6 +131,9 @@ export function useJobPilotWorkspace(showToast) {
   };
 
   const handleLogout = () => {
+    if (getAuthToken()) {
+      authFetch('/auth/logout', { method: 'POST' }).catch(() => {});
+    }
     clearAuthSession();
     resetWorkspaceState();
     setIsAuthenticated(false);

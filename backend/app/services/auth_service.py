@@ -73,7 +73,10 @@ def _issue_token_response(
     message: Optional[str] = None,
 ) -> TokenResponse:
     return TokenResponse(
-        access_token=create_access_token(subject=user.id),
+        access_token=create_access_token(
+            subject=user.id,
+            token_version=getattr(user, "token_version", 1) or 1,
+        ),
         token_type="bearer",
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         email=user.email,
@@ -454,6 +457,7 @@ def reset_password(
 
     user.hashed_password = get_password_hash(payload.new_password)
     user.email_verified = True
+    user.token_version = (getattr(user, "token_version", 1) or 1) + 1
     db.commit()
     return {"message": "Password reset successfully. You can now sign in with your new password."}
 
@@ -588,5 +592,13 @@ def change_password(
         )
 
     user.hashed_password = get_password_hash(payload.new_password)
+    user.token_version = (getattr(user, "token_version", 1) or 1) + 1
     db.commit()
     return {"message": "Password updated successfully."}
+
+
+def logout_user(db: Session, user: UserProfile) -> dict:
+    """Revoke all existing JWT sessions for this user by incrementing token_version."""
+    user.token_version = (getattr(user, "token_version", 1) or 1) + 1
+    db.commit()
+    return {"message": "Signed out cleanly across active sessions."}

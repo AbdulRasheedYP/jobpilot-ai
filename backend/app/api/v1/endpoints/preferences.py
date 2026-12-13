@@ -40,7 +40,7 @@ def update_preferences(
         if field_errors:
             first_msg = next(iter(field_errors.values()))
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail={"message": first_msg, "fields": field_errors},
             )
 
