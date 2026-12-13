@@ -34,7 +34,7 @@ async def test_agent_full_cycle_run(async_client: AsyncClient, auth_headers: dic
     # 1. Start agent run (mock live external network calls so CI/offline tests stay deterministic)
     with patch(
         "backend.app.services.agent_service.discover_and_ingest_concurrent",
-        new=AsyncMock(return_value=(2, 0, [])),
+        new=AsyncMock(return_value=(2, 0, 2, [])),
     ):
         run_resp = await async_client.post(
             "/api/v1/agent/run",
@@ -44,7 +44,8 @@ async def test_agent_full_cycle_run(async_client: AsyncClient, auth_headers: dic
     assert run_resp.status_code == 201
     run_data = run_resp.json()
     assert run_data["status"] == AgentRunStatus.COMPLETED.value
-    assert len(run_data["events"]) >= 3
+    stages = {e["stage"] for e in run_data["events"]}
+    assert {"PLANNING", "DISCOVERY", "VALIDATION", "MATCHING", "COMPLETED"}.issubset(stages)
     run_id = run_data["id"]
 
     # 2. Retrieve run by id
@@ -131,9 +132,9 @@ def test_build_targeted_api_queries_uses_cv_skills_and_experience():
         cv_skills=["FastAPI", "PostgreSQL"],
         experience_levels=["fresher", "junior"],
     )
-    assert "Backend Developer" in queries
+    assert "Junior Backend Developer FastAPI" in queries
     assert "Backend Developer FastAPI" in queries
-    assert "Junior Backend Developer" in queries
+    assert "Junior Python Developer FastAPI" in queries
     assert "Python Developer FastAPI" in queries
 
     senior_queries = build_targeted_api_queries(
@@ -187,7 +188,7 @@ async def test_concurrent_discovery_deduplicates_across_adapters(db_session):
         return mock_adapter_a if code == "jsearch" else mock_adapter_b
 
     with patch("backend.app.services.job_service.get_source_adapter", side_effect=_fake_adapter):
-        total_fetched, new_count, touched_ids = await discover_and_ingest_concurrent(
+        total_fetched, new_count, rejected_count, touched_ids = await discover_and_ingest_concurrent(
             db=db_session,
             sources=[src_a, src_b],
             search_terms=["Backend Developer"],
@@ -195,5 +196,77 @@ async def test_concurrent_discovery_deduplicates_across_adapters(db_session):
         )
 
     assert total_fetched == 3
+    assert rejected_count == 0
     assert new_count == 2  # shared canonical URL deduplicated cleanly in memory
     assert len(touched_ids) == 2
+
+
+@pytest.mark.asyncio
+async def test_pre_db_validator_blocks_irrelevant_jobs_from_database(db_session, test_user):
+    from datetime import datetime, timezone
+    from unittest.mock import AsyncMock, MagicMock, patch
+    from backend.app.models.job import Job, JobSource
+    from backend.app.models.user_profile import JobPreference
+    from backend.app.adapters.sources.base import JobPayload
+    from backend.app.services.job_service import discover_and_ingest_concurrent
+
+    test_user.skills = ["Python", "FastAPI", "PostgreSQL", "Docker"]
+    test_user.experience = []
+    pref = JobPreference(
+        user_profile_id=test_user.id,
+        target_roles=["Python Developer"],
+        target_countries=["India", "Remote"],
+        work_modes=["remote", "onsite"],
+        experience_levels=["fresher", "junior"],
+        min_match_score=65,
+        posted_within_days=7,
+    )
+    src = JobSource(name="JSearch", code="jsearch", adapter_class="JSearchAdapter", is_enabled=True)
+    db_session.add_all([pref, src])
+    db_session.commit()
+
+    qualified = JobPayload(
+        external_id="good-101",
+        title="Junior Python Developer",
+        company_name="Clean Tech India",
+        description="Build FastAPI, PostgreSQL and Docker backend services.",
+        location="Remote",
+        is_remote=True,
+        skills_required=["Python", "FastAPI", "PostgreSQL"],
+        application_url="https://jobs.cleantech.in/python-junior",
+        canonical_url="https://jobs.cleantech.in/python-junior",
+        posted_at=datetime.now(timezone.utc),
+    )
+    mismatch_junk = JobPayload(
+        external_id="bad-999",
+        title="Senior Java Enterprise Architect",
+        company_name="Legacy Corp",
+        description="Requires 8+ years Java Spring Boot microservices.",
+        location="Berlin, Germany",
+        is_remote=False,
+        skills_required=["Java", "Spring Boot"],
+        application_url="https://careers.legacycorp.de/java-architect",
+        canonical_url="https://careers.legacycorp.de/java-architect",
+        posted_at=datetime.now(timezone.utc),
+    )
+
+    mock_adapter = MagicMock()
+    mock_adapter.fetch_jobs = AsyncMock(return_value=[qualified, mismatch_junk])
+
+    with patch("backend.app.services.job_service.get_source_adapter", return_value=mock_adapter):
+        total_fetched, new_count, rejected_count, touched_ids = await discover_and_ingest_concurrent(
+            db=db_session,
+            sources=[src],
+            search_terms=["Junior Python Developer"],
+            locations=["Remote"],
+            user=test_user,
+            pref=pref,
+        )
+
+    assert total_fetched == 2
+    assert rejected_count == 1
+    assert new_count == 1
+    assert len(touched_ids) == 1
+    stored_titles = [j.title for j in db_session.query(Job).all()]
+    assert "Junior Python Developer" in stored_titles
+    assert "Senior Java Enterprise Architect" not in stored_titles

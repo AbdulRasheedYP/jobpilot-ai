@@ -21,6 +21,7 @@ class MockPortalAdapter(JobSourceAdapter):
         page: int = 1,
         posted_within_days: Optional[int] = None,
         remote_only: bool = False,
+        experience_levels: Optional[List[str]] = None,
     ) -> List[JobPayload]:
         mock_jobs = [
             JobPayload(

@@ -35,6 +35,7 @@ class RemoteOKAdapter(JobSourceAdapter):
         page: int = 1,
         posted_within_days: Optional[int] = None,
         remote_only: bool = False,
+        experience_levels: Optional[List[str]] = None,
     ) -> List[JobPayload]:
         jobs: List[JobPayload] = []
         headers = {"User-Agent": "JobPilot-AI/2.0 (https://jobpilot-ai.abdulrasheedyp.site)"}

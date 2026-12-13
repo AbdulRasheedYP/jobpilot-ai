@@ -42,6 +42,7 @@ class LiveJobAggregatorAdapter(JobSourceAdapter):
         page: int = 1,
         posted_within_days: Optional[int] = None,
         remote_only: bool = False,
+        experience_levels: Optional[List[str]] = None,
     ) -> List[JobPayload]:
         try:
             loop = asyncio.get_running_loop()
@@ -62,6 +63,7 @@ class LiveJobAggregatorAdapter(JobSourceAdapter):
         location: Optional[str],
         posted_within_days: Optional[int] = None,
         remote_only: bool = False,
+        experience_levels: Optional[List[str]] = None,
     ) -> List[JobPayload]:
         try:
             from jobspy import scrape_jobs

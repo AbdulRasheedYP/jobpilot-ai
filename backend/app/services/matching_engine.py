@@ -425,6 +425,56 @@ def _build_validation_steps(
     ]
 
 
+def validate_fetched_payload_for_candidate(
+    user: UserProfile,
+    pref: JobPreference,
+    source_code: str,
+    source_id: uuid.UUID,
+    payload: Any,
+) -> Tuple[bool, Optional[str]]:
+    """
+    Pre-DB In-Memory Validator Gate:
+    Validates a raw API JobPayload against the candidate's search criteria,
+    profile eligibility, and CV match threshold BEFORE writing to the database.
+    Prevents irrelevant or unmatched API results from polluting PostgreSQL.
+    """
+    if source_code != "mock_portal" and not is_valid_external_job_url(payload.application_url):
+        return False, "Invalid or placeholder external URL"
+
+    # Build a detached transient Job instance (no relationship backrefs) for deterministic evaluation
+    transient_job = Job(
+        id=uuid.uuid4(),
+        source_id=source_id,
+        external_id=payload.external_id,
+        company_name=payload.company_name or "Unknown Company",
+        title=payload.title or "",
+        description=payload.description or "",
+        location=payload.location or "",
+        is_remote=bool(payload.is_remote),
+        employment_type=payload.employment_type,
+        experience_level=payload.experience_level,
+        salary_min=payload.salary_min,
+        salary_max=payload.salary_max,
+        currency=payload.currency,
+        skills_required=list(payload.skills_required or []),
+        application_url=payload.application_url,
+        canonical_url=payload.canonical_url or payload.application_url,
+        posted_at=payload.posted_at,
+        is_active=True,
+    )
+
+    passed, details, reasons = check_eligibility(user=user, pref=pref, job=transient_job)
+    if not passed:
+        return False, (reasons[0] if reasons else "Failed eligibility gate")
+
+    score_data = calculate_match_score(user=user, pref=pref, job=transient_job)
+    min_threshold = float(pref.min_match_score if pref.min_match_score is not None else 65)
+    if float(score_data["overall_score"]) < min_threshold:
+        return False, f"Score {score_data['overall_score']}% below threshold {min_threshold}%"
+
+    return True, None
+
+
 def evaluate_and_save_match(
     db: Session,
     user: UserProfile,
@@ -496,11 +546,12 @@ def batch_evaluate_jobs(
     limit: int = 50,
     force_reevaluate: bool = False,
     priority_job_ids: Optional[List[uuid.UUID]] = None,
+    strict_priority_only: bool = False,
 ) -> Tuple[int, int, int]:
     """
     Evaluate active jobs for the candidate profile.
-    Prioritizes freshly fetched/updated jobs from the current search query first
-    so existing DB records matching a new search are never skipped by limit caps.
+    When strict_priority_only=True, evaluates ONLY jobs fetched/validated for this
+    candidate run instead of mixing unrelated jobs from other users in the database.
     """
     from sqlalchemy import select
 
@@ -519,7 +570,7 @@ def batch_evaluate_jobs(
                 target_jobs.append(job)
                 seen_ids.add(job.id)
 
-    remaining = max(0, limit - len(target_jobs))
+    remaining = 0 if strict_priority_only else max(0, limit - len(target_jobs))
     if remaining > 0:
         if force_reevaluate:
             extra_jobs = (

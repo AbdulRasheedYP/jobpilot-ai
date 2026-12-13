@@ -35,6 +35,7 @@ class RemotiveAdapter(JobSourceAdapter):
         page: int = 1,
         posted_within_days: Optional[int] = None,
         remote_only: bool = False,
+        experience_levels: Optional[List[str]] = None,
     ) -> List[JobPayload]:
         params = {"limit": 30}
         if search_term and search_term.strip():

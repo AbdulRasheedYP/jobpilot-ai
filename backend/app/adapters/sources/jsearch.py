@@ -27,6 +27,21 @@ def _map_jsearch_date_posted(days: Optional[int]) -> str:
     return "month"
 
 
+def _map_jsearch_job_requirements(experience_levels: Optional[List[str]]) -> Optional[str]:
+    """Map candidate experience tiers to JSearch official job_requirements filter."""
+    levels = {str(lvl).strip().lower() for lvl in (experience_levels or []) if lvl}
+    if not levels:
+        return None
+    reqs: List[str] = []
+    if levels & {"fresher", "intern", "trainee"}:
+        reqs.append("no_experience")
+    if levels & {"junior", "fresher"}:
+        reqs.append("under_3_years_experience")
+    if (levels & {"mid", "senior", "lead"}) and not (levels & {"fresher", "junior"}):
+        reqs.append("more_than_3_years_experience")
+    return ",".join(dict.fromkeys(reqs)) if reqs else None
+
+
 class JSearchAdapter(JobSourceAdapter):
     """
     Adapter for OpenWeb Ninja JSearch API (RapidAPI).
@@ -51,6 +66,7 @@ class JSearchAdapter(JobSourceAdapter):
         page: int = 1,
         posted_within_days: Optional[int] = None,
         remote_only: bool = False,
+        experience_levels: Optional[List[str]] = None,
     ) -> List[JobPayload]:
         if not self.api_key:
             logger.info("JSEARCH_RAPIDAPI_KEY not configured; skipping JSearch fetch.")
@@ -69,6 +85,9 @@ class JSearchAdapter(JobSourceAdapter):
         }
         if remote_only or loc_clean.lower() == "remote":
             params["work_from_home"] = "true"
+        job_reqs = _map_jsearch_job_requirements(experience_levels)
+        if job_reqs:
+            params["job_requirements"] = job_reqs
 
         headers = {
             "X-RapidAPI-Key": self.api_key,

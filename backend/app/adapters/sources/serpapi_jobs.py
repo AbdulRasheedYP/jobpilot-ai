@@ -70,6 +70,7 @@ class SerpApiGoogleJobsAdapter(JobSourceAdapter):
         page: int = 1,
         posted_within_days: Optional[int] = None,
         remote_only: bool = False,
+        experience_levels: Optional[List[str]] = None,
     ) -> List[JobPayload]:
         if not self.api_key:
             logger.info("SERPAPI_API_KEY not configured; skipping SerpApi Google Jobs fetch.")
@@ -87,8 +88,6 @@ class SerpApiGoogleJobsAdapter(JobSourceAdapter):
         }
         if loc_clean and loc_clean.lower() not in ("remote", "worldwide", "anywhere", "all"):
             params["location"] = loc_clean
-        if remote_only or loc_clean.lower() == "remote":
-            params["ltype"] = "1"
         tbs = _map_serpapi_tbs(posted_within_days)
         if tbs:
             params["tbs"] = tbs

@@ -67,10 +67,9 @@ def build_targeted_api_queries(
     max_queries: int = 6,
 ) -> List[str]:
     """
-    Build targeted search queries BEFORE calling external job APIs by combining:
-    1. Configured Target Roles
-    2. Top verified CV technical skills (sharpening generic titles like 'Backend Developer')
-    3. Entry-level seniority qualifiers when candidate seeks fresher/junior roles only
+    Build precision search queries BEFORE calling external job APIs.
+    Prioritizes CV skill + experience-level enriched queries FIRST so APIs return
+    candidate-matched listings directly instead of broad generic dumps.
     """
     clean_roles = [r.strip() for r in (target_roles or []) if r and r.strip()]
     clean_skills = [
@@ -92,20 +91,65 @@ def build_targeted_api_queries(
             queries.append(norm)
 
     top_skill = clean_skills[0] if clean_skills else None
+    secondary_skill = clean_skills[1] if len(clean_skills) > 1 else None
     entry_prefix = "Fresher" if levels == {"fresher"} else "Junior"
 
     for role in clean_roles[:4]:
-        _add_query(role)
         role_lower = role.lower()
         role_tokens = set(role_lower.replace("/", " ").split())
+        has_seniority = bool(role_tokens & SENIORITY_WORDS)
 
+        # 1. Skill + Entry-Level precision query FIRST when candidate has verified CV skills
         if top_skill and top_skill.lower() not in role_lower:
+            if entry_only and not has_seniority:
+                _add_query(f"{entry_prefix} {role} {top_skill}")
             _add_query(f"{role} {top_skill}")
-
-        if entry_only and not (role_tokens & SENIORITY_WORDS):
+        elif entry_only and not has_seniority:
             _add_query(f"{entry_prefix} {role}")
 
+        # 2. Secondary CV skill query for niche role titles (e.g. Python Developer + FastAPI)
+        if secondary_skill and secondary_skill.lower() not in role_lower:
+            _add_query(f"{role} {secondary_skill}")
+
+        # 3. Raw target role included when no CV skills exist or as a final fallback
+        if not top_skill or len(queries) < max_queries:
+            _add_query(role)
+
     return queries[:max_queries]
+
+
+def plan_discovery_execution(
+    user: UserProfile,
+    pref: JobPreference,
+    sources: List[JobSource],
+    clean_roles: List[str],
+    clean_locations: List[str],
+    allowed_modes: List[str],
+) -> Dict[str, Any]:
+    """Build an explicit, auditable Agent Execution Plan from CV profile + search settings."""
+    queries = build_targeted_api_queries(
+        target_roles=clean_roles,
+        cv_skills=user.skills or [],
+        experience_levels=pref.experience_levels or [],
+    )
+    remote_only = allowed_modes == ["remote"]
+    onsite_only = "remote" not in allowed_modes
+    active_sources = [
+        s for s in sorted(sources, key=lambda s: SOURCE_PRIORITY.get(s.code, 99))
+        if not (onsite_only and s.code in ("remotive", "remoteok"))
+    ]
+    return {
+        "queries": queries,
+        "locations": clean_locations[:3] if clean_locations else [None],
+        "sources": active_sources,
+        "source_codes": [s.code for s in active_sources],
+        "cv_skills_used": list((user.skills or [])[:3]),
+        "experience_levels": list(pref.experience_levels or []),
+        "remote_only": remote_only,
+        "onsite_only": onsite_only,
+        "posted_within_days": getattr(pref, "posted_within_days", None),
+        "min_match_score": pref.min_match_score,
+    }
 
 
 def validate_agent_search_criteria(pref: JobPreference) -> Tuple[List[str], List[str], List[str]]:
@@ -169,47 +213,59 @@ async def _run_discovery_stage(
     allowed_modes: List[str],
     cycle_limit: int,
 ) -> List[uuid.UUID]:
-    """Stage 1: Build CV-and-criteria API queries and scan enabled real/paid job APIs."""
-    search_terms = build_targeted_api_queries(
-        target_roles=clean_roles,
-        cv_skills=user.skills or [],
-        experience_levels=pref.experience_levels or [],
+    """Stage 1 & 2: Plan candidate-driven queries, fetch APIs concurrently, and pre-validate in memory."""
+    all_sources = (
+        db.query(JobSource)
+        .filter(JobSource.is_enabled == True, JobSource.code != "mock_portal")
+        .all()
     )
-    top_skills_preview = ", ".join((user.skills or [])[:3]) or "none listed"
-    levels_preview = ", ".join(pref.experience_levels or []) or "any"
+    plan = plan_discovery_execution(
+        user=user,
+        pref=pref,
+        sources=all_sources,
+        clean_roles=clean_roles,
+        clean_locations=clean_locations,
+        allowed_modes=allowed_modes,
+    )
+
+    skills_preview = ", ".join(plan["cv_skills_used"]) or "none listed"
+    levels_preview = ", ".join(plan["experience_levels"]) or "any"
+    log_event(
+        db,
+        run.id,
+        "PLANNING",
+        "PLAN_CREATED",
+        (
+            f"Built plan: {len(plan['queries'])} targeted queries (CV skills: [{skills_preview}], "
+            f"level: [{levels_preview}], threshold >= {plan['min_match_score']}%) across {len(plan['sources'])} feeds."
+        ),
+        {
+            "queries": plan["queries"],
+            "locations": plan["locations"],
+            "sources": plan["source_codes"],
+            "experience_levels": plan["experience_levels"],
+        },
+    )
 
     log_event(
         db,
         run.id,
         "DISCOVERY",
         "DISCOVERY_STARTED",
-        (
-            f"Querying live APIs using {len(search_terms)} targeted queries "
-            f"(roles + CV skills [{top_skills_preview}] + level [{levels_preview}]) "
-            f"across {len(clean_locations)} location(s)..."
-        ),
-        {"queries": search_terms, "locations": clean_locations[:3], "experience_levels": pref.experience_levels or []},
+        f"Executing concurrent API fetch ({', '.join(plan['queries'][:3])}) with pre-DB candidate validation...",
     )
-    sources = (
-        db.query(JobSource)
-        .filter(JobSource.is_enabled == True, JobSource.code != "mock_portal")
-        .all()
-    )
-    sources = sorted(sources, key=lambda s: SOURCE_PRIORITY.get(s.code, 99))
 
-    locations_to_scan = clean_locations[:3] if clean_locations else [None]
-    remote_only = allowed_modes == ["remote"]
-    onsite_only = "remote" not in allowed_modes
-    freshness_days = getattr(pref, "posted_within_days", None)
-
-    total_fetched, new_jobs, touched_job_ids = await discover_and_ingest_concurrent(
+    total_fetched, new_jobs, rejected_count, touched_job_ids = await discover_and_ingest_concurrent(
         db=db,
-        sources=sources,
-        search_terms=search_terms,
-        locations=locations_to_scan,
-        posted_within_days=freshness_days,
-        remote_only=remote_only,
-        onsite_only=onsite_only,
+        sources=plan["sources"],
+        search_terms=plan["queries"],
+        locations=plan["locations"],
+        posted_within_days=plan["posted_within_days"],
+        remote_only=plan["remote_only"],
+        onsite_only=plan["onsite_only"],
+        experience_levels=plan["experience_levels"],
+        user=user,
+        pref=pref,
     )
 
     run.jobs_discovered = new_jobs
@@ -217,10 +273,18 @@ async def _run_discovery_stage(
     log_event(
         db,
         run.id,
-        "DISCOVERY",
-        "DISCOVERY_COMPLETED",
-        f"Fetched {total_fetched} real listings concurrently across live APIs, stored {new_jobs} new jobs.",
-        {"new_jobs": new_jobs, "total_fetched": total_fetched, "touched_count": len(touched_job_ids)},
+        "VALIDATION",
+        "PRE_DB_VALIDATION_COMPLETED",
+        (
+            f"Fetched {total_fetched} listings -> In-memory Validator rejected {rejected_count} mismatches, "
+            f"stored {len(touched_job_ids)} qualified matches ({new_jobs} new)."
+        ),
+        {
+            "total_fetched": total_fetched,
+            "rejected_in_memory": rejected_count,
+            "qualified_count": len(touched_job_ids),
+            "new_jobs": new_jobs,
+        },
     )
     return touched_job_ids
 
@@ -231,14 +295,15 @@ def _run_matching_stage(
     user: UserProfile,
     cycle_limit: int,
     priority_job_ids: Optional[List[uuid.UUID]] = None,
+    strict_priority_only: bool = False,
 ) -> None:
-    """Stage 2: Execute deterministic 3-layer validation and CV match scoring."""
+    """Stage 3: Persist 3-layer validation audit and CV scores for qualified jobs."""
     log_event(
         db,
         run.id,
         "MATCHING",
         "MATCHING_STARTED",
-        "Running 3-layer validation (Search Criteria -> Profile Fit -> CV Match Score)...",
+        "Finalizing 3-layer validation scorecards (Search Criteria -> Profile Fit -> CV Match Score)...",
     )
     evaluated, eligible, strong = batch_evaluate_jobs(
         db=db,
@@ -246,6 +311,7 @@ def _run_matching_stage(
         limit=max(cycle_limit * 8, 250),
         force_reevaluate=True,
         priority_job_ids=priority_job_ids,
+        strict_priority_only=strict_priority_only,
     )
     run.jobs_matched = eligible
     db.commit()
@@ -333,14 +399,23 @@ async def execute_agent_cycle(
 
     cycle_limit = limit or 25
     priority_job_ids: List[uuid.UUID] = []
+    discovery_executed = False
     try:
         if run_type in ["DISCOVERY", "FULL_CYCLE"]:
+            discovery_executed = True
             priority_job_ids = await _run_discovery_stage(
                 db, run, user, pref, clean_roles, clean_locations, allowed_modes, cycle_limit
             )
 
         if run_type in ["MATCHING", "FULL_CYCLE"]:
-            _run_matching_stage(db, run, user, cycle_limit, priority_job_ids=priority_job_ids)
+            _run_matching_stage(
+                db,
+                run,
+                user,
+                cycle_limit,
+                priority_job_ids=priority_job_ids,
+                strict_priority_only=discovery_executed,
+            )
 
         if run_type == "APPLY" or (run_type == "FULL_CYCLE" and pref.auto_apply_enabled):
             await _run_prepare_and_apply_stages(db, run, user, pref, cycle_limit)

@@ -307,12 +307,16 @@ async def discover_and_ingest_concurrent(
     posted_within_days: Optional[int] = None,
     remote_only: bool = False,
     onsite_only: bool = False,
+    experience_levels: Optional[List[str]] = None,
+    user: Optional[UserProfile] = None,
+    pref: Optional[Any] = None,
     max_concurrency: int = 8,
     per_call_timeout: float = 15.0,
-) -> Tuple[int, int, List[uuid.UUID]]:
+) -> Tuple[int, int, int, List[uuid.UUID]]:
     """
-    Execute external job API fetches concurrently with bounded parallelism and timeouts,
-    then persist all unique results in one atomic database upsert batch.
+    Execute targeted external job API fetches concurrently, validate each fetched payload
+    IN MEMORY against candidate criteria & CV threshold when user/pref are supplied,
+    and persist ONLY qualifying matches in one atomic database transaction.
     """
     import asyncio
     import logging
@@ -331,6 +335,7 @@ async def discover_and_ingest_concurrent(
                     location=loc,
                     posted_within_days=posted_within_days,
                     remote_only=remote_only,
+                    experience_levels=experience_levels,
                 ),
                 timeout=per_call_timeout,
             )
@@ -344,23 +349,36 @@ async def discover_and_ingest_concurrent(
                 fetch_jobs_tasks.append(_bounded_fetch(src, term, loc))
 
     if not fetch_jobs_tasks:
-        return 0, 0, []
+        return 0, 0, 0, []
 
     results = await asyncio.gather(*fetch_jobs_tasks, return_exceptions=True)
 
-    all_fetched: List[Tuple[JobSource, Any]] = []
+    qualified_items: List[Tuple[JobSource, Any]] = []
     total_fetched = 0
+    rejected_count = 0
+
+    validator_fn = None
+    if user is not None and pref is not None:
+        from backend.app.services.matching_engine import validate_fetched_payload_for_candidate
+        validator_fn = validate_fetched_payload_for_candidate
+
     for src, res in zip(task_sources, results):
         if isinstance(res, Exception):
             log.warning(f"Concurrent fetch failed/timed out on {src.code}: {res}")
             continue
-        if res:
-            total_fetched += len(res)
-            for payload in res:
-                all_fetched.append((src, payload))
+        if not res:
+            continue
+        total_fetched += len(res)
+        for payload in res:
+            if validator_fn is not None:
+                is_qualified, _ = validator_fn(user, pref, src.code, src.id, payload)
+                if not is_qualified:
+                    rejected_count += 1
+                    continue
+            qualified_items.append((src, payload))
 
-    new_count, _, _, touched_ids = upsert_jobs_batch(db=db, fetched_items=all_fetched)
-    return total_fetched, new_count, touched_ids
+    new_count, _, skipped_invalid, touched_ids = upsert_jobs_batch(db=db, fetched_items=qualified_items)
+    return total_fetched, new_count, rejected_count + skipped_invalid, touched_ids
 
 
 def _apply_job_filters(

@@ -39,6 +39,7 @@ class AdzunaAdapter(JobSourceAdapter):
         page: int = 1,
         posted_within_days: Optional[int] = None,
         remote_only: bool = False,
+        experience_levels: Optional[List[str]] = None,
     ) -> List[JobPayload]:
         if not self.app_id or not self.app_key:
             logger.info("Adzuna API credentials not configured; skipping external fetch.")
