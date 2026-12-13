@@ -1,51 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Activity,
   AlertCircle,
-  Briefcase,
-  CheckCircle2,
+  Check,
   ChevronRight,
-  Clock,
-  Filter,
-  History,
   Play,
   RefreshCw,
-  Search,
-  Sliders,
-  Sparkles,
 } from 'lucide-react';
 
 const PIPELINE_STAGES = [
-  {
-    id: 'PLANNING',
-    label: 'Query Planning',
-    desc: 'Combines verified CV skills & rules',
-    icon: Sparkles,
-  },
-  {
-    id: 'DISCOVERY',
-    label: 'Live Feed Fetch',
-    desc: 'Queries real job portals in waves',
-    icon: Search,
-  },
-  {
-    id: 'VALIDATION',
-    label: 'In-Memory Gate',
-    desc: 'Drops wrong city, mode & level fits',
-    icon: Filter,
-  },
-  {
-    id: 'MATCHING',
-    label: '3-Layer Scoring',
-    desc: 'Ranks verified jobs against your CV',
-    icon: Activity,
-  },
-  {
-    id: 'COMPLETED',
-    label: 'Ready for Review',
-    desc: 'Publishes verified job links',
-    icon: CheckCircle2,
-  },
+  { id: 'PLANNING', label: 'Plan' },
+  { id: 'DISCOVERY', label: 'Fetch' },
+  { id: 'VALIDATION', label: 'Filter' },
+  { id: 'MATCHING', label: 'Match' },
+  { id: 'COMPLETED', label: 'Ready' },
 ];
 
 function formatDuration(seconds) {
@@ -55,13 +22,13 @@ function formatDuration(seconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-function getStageBadgeClass(stage) {
+function getStageTextClass(stage) {
   const key = String(stage || '').toUpperCase();
-  if (key === 'COMPLETED') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
-  if (key === 'ERROR' || key === 'FAILED') return 'bg-rose-100 text-rose-800 border-rose-200';
-  if (key === 'VALIDATION' || key === 'MATCHING') return 'bg-blue-100 text-blue-800 border-blue-200';
-  if (key === 'DISCOVERY') return 'bg-amber-100 text-amber-800 border-amber-200';
-  return 'bg-slate-100 text-slate-700 border-slate-200';
+  if (key === 'COMPLETED') return 'text-emerald-700 bg-emerald-50';
+  if (key === 'ERROR' || key === 'FAILED') return 'text-rose-700 bg-rose-50';
+  if (key === 'VALIDATION' || key === 'MATCHING') return 'text-blue-700 bg-blue-50';
+  if (key === 'DISCOVERY') return 'text-amber-700 bg-amber-50';
+  return 'text-slate-600 bg-slate-100';
 }
 
 function computePipelineState(isRunning, activeRun, agentLogs) {
@@ -148,304 +115,216 @@ export default function AgentExecutionTab({
   const runStatus = isRunning ? 'RUNNING' : String(activeRun?.status || 'IDLE').toUpperCase();
 
   return (
-    <div className="space-y-6">
-      {/* Header & Quick Controls */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-            <Activity className="w-5 h-5 text-emerald-600" />
-            <span>Step 3: Agent Execution &amp; Live Validation</span>
-          </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Monitor live query planning, wave-budgeted API discovery, 3-layer filtering, and run history.
-          </p>
-        </div>
+    <div className="space-y-5 animate-fadeIn">
+      {/* Unified Minimal Pipeline Card */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+        {/* Top Row: Live Status + Primary Actions */}
+        <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <span
+              className={`w-2.5 h-2.5 rounded-full shrink-0 mt-1 sm:mt-0 ${
+                isRunning
+                  ? 'bg-emerald-500 animate-ping'
+                  : runStatus === 'COMPLETED'
+                  ? 'bg-emerald-500'
+                  : runStatus === 'FAILED'
+                  ? 'bg-rose-500'
+                  : 'bg-slate-300'
+              }`}
+            />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold text-slate-900">
+                  {isRunning
+                    ? 'Running Live Validation...'
+                    : runStatus === 'COMPLETED'
+                    ? 'Validation Complete'
+                    : runStatus === 'FAILED'
+                    ? 'Validation Failed'
+                    : 'Ready to Execute'}
+                </h3>
+                <span className="text-[11px] font-mono text-slate-400">
+                  {formatDuration(durationSeconds)}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 truncate mt-0.5">
+                {isRunning
+                  ? latestLog?.message || 'Planning targeted queries & scanning real job APIs...'
+                  : runStatus === 'FAILED'
+                  ? activeRun?.error_summary || 'Execution stopped due to an error.'
+                  : runStatus === 'COMPLETED'
+                  ? `${activeRun?.jobs_matched ?? jobsCount} qualified matches ready from ${
+                      fetchedCount ?? activeRun?.jobs_discovered ?? 0
+                    } scanned.`
+                  : 'Launch an agent cycle to scan real portals with your CV & rules.'}
+              </p>
+            </div>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setActiveTab('agent')}
-            disabled={isRunning}
-            className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-700 font-semibold text-xs rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>Edit Search Rules</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleTriggerAgent}
-            disabled={isRunning}
-            className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 transition-all cursor-pointer"
-          >
-            {isRunning ? (
-              <>
-                <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Executing Pipeline ({formatDuration(durationSeconds)})</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-4 h-4 fill-white" />
-                <span>{hasEverRun ? 'Re-Run Agent Cycle' : 'Launch Agent Cycle'}</span>
-              </>
-            )}
-          </button>
-
-          {!isRunning && (hasEverRun || jobsCount > 0) && (
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setActiveTab('jobs')}
-              className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+              onClick={handleTriggerAgent}
+              disabled={isRunning}
+              className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-semibold text-xs rounded-xl inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Briefcase className="w-3.5 h-3.5" />
-              <span>View Validated Jobs ({jobsCount})</span>
-              <ChevronRight className="w-3.5 h-3.5" />
+              {isRunning ? (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <span>Running</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-3.5 h-3.5 fill-white" />
+                  <span>{hasEverRun ? 'Re-Run' : 'Run Agent'}</span>
+                </>
+              )}
             </button>
-          )}
-        </div>
-      </div>
 
-      {/* Live Pipeline Stepper & Loading Progress Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            {isRunning ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
-                <RefreshCw className="w-3 h-3 animate-spin" />
-                Live Cycle Running
-              </span>
-            ) : runStatus === 'COMPLETED' ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Cycle Completed
-              </span>
-            ) : runStatus === 'FAILED' ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-[11px] font-bold">
-                <AlertCircle className="w-3.5 h-3.5" />
-                Cycle Failed
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">
-                <Clock className="w-3.5 h-3.5" />
-                Ready to Launch
+            {!isRunning && (hasEverRun || jobsCount > 0) && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('jobs')}
+                className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl inline-flex items-center gap-1 transition-colors cursor-pointer"
+              >
+                <span>Jobs ({jobsCount})</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Sleek Horizontal Stepper + Progress Bar */}
+        <div className="px-5 py-4 space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            {PIPELINE_STAGES.map((stage, idx) => {
+              const isFailed = failedIndex === idx;
+              const isDone =
+                runStatus === 'COMPLETED' ||
+                (!isFailed && activeIndex > idx) ||
+                (runStatus === 'FAILED' && failedIndex > idx);
+              const isActive = isRunning && activeIndex === idx;
+
+              return (
+                <React.Fragment key={stage.id}>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 transition-all ${
+                        isFailed
+                          ? 'bg-rose-600 text-white'
+                          : isActive
+                          ? 'bg-emerald-600 text-white ring-4 ring-emerald-500/15'
+                          : isDone
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-100 text-slate-400'
+                      }`}
+                    >
+                      {isActive ? (
+                        <RefreshCw className="w-3 h-3 animate-spin" />
+                      ) : isDone ? (
+                        <Check className="w-3 h-3" />
+                      ) : isFailed ? (
+                        <AlertCircle className="w-3 h-3" />
+                      ) : (
+                        idx + 1
+                      )}
+                    </span>
+                    <span
+                      className={`text-xs font-semibold truncate hidden sm:inline ${
+                        isFailed
+                          ? 'text-rose-700'
+                          : isActive || isDone
+                          ? 'text-slate-900'
+                          : 'text-slate-400'
+                      }`}
+                    >
+                      {stage.label}
+                    </span>
+                  </div>
+                  {idx < PIPELINE_STAGES.length - 1 && (
+                    <div
+                      className={`flex-1 h-px transition-colors ${
+                        isDone ? 'bg-emerald-400' : 'bg-slate-200'
+                      }`}
+                    />
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </div>
+
+          <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${
+                runStatus === 'FAILED'
+                  ? 'bg-rose-500'
+                  : isRunning
+                  ? 'bg-emerald-500 animate-pulse'
+                  : 'bg-emerald-600'
+              }`}
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Quiet Inline Telemetry Footer */}
+        <div className="px-5 py-2.5 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            <span>
+              Scanned:{' '}
+              <strong className="text-slate-800">
+                {fetchedCount !== undefined ? fetchedCount : activeRun?.jobs_discovered ?? 0}
+              </strong>
+            </span>
+            {rejectedCount !== undefined && (
+              <span>
+                Filtered out: <strong className="text-slate-700">{rejectedCount}</strong>
               </span>
             )}
-            <span className="text-xs font-medium text-slate-600 truncate">
-              {isRunning
-                ? latestLog?.message || 'Initializing agent worker and connecting to live job APIs...'
-                : runStatus === 'FAILED'
-                ? activeRun?.error_summary || 'Execution stopped with an error.'
-                : runStatus === 'COMPLETED'
-                ? `${activeRun?.jobs_matched ?? jobsCount} qualified real jobs validated and ready.`
-                : 'Click "Launch Agent Cycle" or start from Step 2 to scan real job portals.'}
+            <span>
+              Matched: <strong className="text-emerald-700">{activeRun?.jobs_matched ?? 0}</strong>
             </span>
           </div>
-
-          <span className="text-xs font-bold text-slate-700 shrink-0">
-            {progressPct}%
+          <span className="text-[11px] text-slate-400">
+            {activeRun?.started_at ? new Date(activeRun.started_at).toLocaleString() : 'No runs yet'}
           </span>
-        </div>
-
-        {/* Animated Progress Bar */}
-        <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200/70">
-          <div
-            className={`h-full rounded-full transition-all duration-500 ${
-              runStatus === 'FAILED'
-                ? 'bg-rose-500'
-                : isRunning
-                ? 'bg-emerald-500 animate-pulse'
-                : 'bg-emerald-600'
-            }`}
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-
-        {/* 5-Stage Pipeline Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {PIPELINE_STAGES.map((stage, idx) => {
-            const Icon = stage.icon;
-            const isFailed = failedIndex === idx;
-            const isDone =
-              runStatus === 'COMPLETED' ||
-              (!isFailed && activeIndex > idx) ||
-              (runStatus === 'FAILED' && failedIndex > idx);
-            const isActive = isRunning && activeIndex === idx;
-
-            return (
-              <div
-                key={stage.id}
-                className={`p-3.5 rounded-xl border transition-all ${
-                  isFailed
-                    ? 'bg-rose-50/70 border-rose-300'
-                    : isActive
-                    ? 'bg-emerald-50 border-emerald-400 ring-2 ring-emerald-500/15 shadow-xs'
-                    : isDone
-                    ? 'bg-emerald-50/40 border-emerald-200'
-                    : 'bg-slate-50/70 border-slate-200'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span
-                    className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-                      isFailed
-                        ? 'bg-rose-600 text-white'
-                        : isActive
-                        ? 'bg-emerald-600 text-white'
-                        : isDone
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-white border border-slate-200 text-slate-400'
-                    }`}
-                  >
-                    {isActive ? (
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    ) : isDone ? (
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                    ) : isFailed ? (
-                      <AlertCircle className="w-3.5 h-3.5" />
-                    ) : (
-                      <Icon className="w-3.5 h-3.5" />
-                    )}
-                  </span>
-
-                  <span
-                    className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full ${
-                      isFailed
-                        ? 'bg-rose-100 text-rose-700'
-                        : isActive
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : isDone
-                        ? 'bg-emerald-100 text-emerald-700'
-                        : 'bg-slate-200/70 text-slate-500'
-                    }`}
-                  >
-                    {isFailed ? 'Failed' : isActive ? 'Running' : isDone ? 'Done' : `Step ${idx + 1}`}
-                  </span>
-                </div>
-
-                <p className="text-xs font-bold text-slate-900">{stage.label}</p>
-                <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{stage.desc}</p>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Completion Action Banner */}
-        {!isRunning && runStatus === 'COMPLETED' && (
-          <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-              <div className="text-xs text-emerald-950">
-                <strong className="block">Validation Cycle Finished</strong>
-                <span className="text-emerald-800">
-                  Live APIs were queried with your CV skills &amp; filters and verified through all 3 gates.
-                </span>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveTab('jobs')}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer shrink-0"
-            >
-              <span>Go to Validated Jobs ({jobsCount})</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Run Telemetry Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Run Status</span>
-          <div className="text-xl font-bold text-slate-900 mt-1">{runStatus}</div>
-          <p className="text-[11px] text-slate-400 mt-0.5">
-            {activeRun?.started_at ? new Date(activeRun.started_at).toLocaleString() : 'No cycle started'}
-          </p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Fetched / Filtered</span>
-          <div className="text-xl font-bold text-slate-900 mt-1">
-            {fetchedCount !== undefined ? fetchedCount : activeRun?.jobs_discovered ?? 0}
-            {rejectedCount !== undefined && (
-              <span className="text-xs font-semibold text-rose-600 ml-2">(-{rejectedCount} dropped)</span>
-            )}
-          </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">In-memory pre-DB validator</p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Validated Matches</span>
-          <div className="text-xl font-bold text-emerald-700 mt-1">
-            {activeRun?.jobs_matched ?? 0}
-          </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">Passed all 3 eligibility gates</p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-            {isRunning ? 'Elapsed Time' : 'Cycle Duration'}
-          </span>
-          <div className="text-xl font-bold text-slate-900 font-mono mt-1">
-            {formatDuration(durationSeconds)}
-          </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">Live pipeline execution time</p>
         </div>
       </div>
 
-      {/* Bottom Split: Live Audit Stream + Recent Runs */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Live Execution Event Stream */}
-        <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="bg-slate-50 px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                Live Execution Log
-              </span>
-              {isRunning && (
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full flex items-center gap-1">
-                  <RefreshCw className="w-2.5 h-2.5 animate-spin" />
-                  Polling
-                </span>
-              )}
-            </div>
+      {/* Minimal Bottom Grid: Execution Logs + Compact Run History */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+          <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-800">Execution Log</span>
             <button
               type="button"
               onClick={() => fetchRunsAndLogs()}
-              className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
+              className="text-[11px] font-medium text-slate-500 hover:text-slate-800 inline-flex items-center gap-1 cursor-pointer"
             >
               <RefreshCw className="w-3 h-3" />
               <span>Refresh</span>
             </button>
           </div>
 
-          <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+          <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
             {isRunning && agentLogs.length === 0 ? (
               <div className="p-8 text-center space-y-2">
-                <RefreshCw className="w-6 h-6 text-emerald-600 animate-spin mx-auto" />
-                <p className="text-xs font-semibold text-slate-700">
-                  Planning targeted queries &amp; fetching live job feeds...
-                </p>
-                <p className="text-[11px] text-slate-400">
-                  Stage logs appear automatically as each step completes.
-                </p>
+                <RefreshCw className="w-5 h-5 text-emerald-600 animate-spin mx-auto" />
+                <p className="text-xs text-slate-600">Connecting to live job feeds...</p>
               </div>
             ) : agentLogs.length === 0 ? (
-              <div className="p-8 text-center space-y-2 text-slate-500">
-                <Activity className="w-6 h-6 text-slate-300 mx-auto" />
-                <p className="text-xs font-medium">
-                  No execution logs yet. Start an agent cycle to watch real-time validation events.
-                </p>
+              <div className="p-8 text-center text-xs text-slate-400">
+                No logs recorded yet. Click &quot;Run Agent&quot; to begin.
               </div>
             ) : (
               agentLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="p-3.5 text-xs flex items-start justify-between gap-3 font-mono hover:bg-slate-50"
+                  className="px-5 py-2.5 text-xs flex items-start justify-between gap-3 hover:bg-slate-50/70"
                 >
                   <div className="flex items-start gap-2.5 min-w-0">
                     <span
-                      className={`px-2 py-0.5 rounded border font-bold uppercase text-[10px] shrink-0 ${getStageBadgeClass(
+                      className={`px-1.5 py-0.5 rounded font-mono font-semibold uppercase text-[10px] shrink-0 ${getStageTextClass(
                         log.stage
                       )}`}
                     >
@@ -453,7 +332,7 @@ export default function AgentExecutionTab({
                     </span>
                     <span className="text-slate-700 leading-relaxed break-words">{log.message}</span>
                   </div>
-                  <span className="text-slate-400 text-[11px] whitespace-nowrap shrink-0">
+                  <span className="text-[11px] font-mono text-slate-400 whitespace-nowrap shrink-0">
                     {log.timestamp ? new Date(log.timestamp).toLocaleTimeString() : ''}
                   </span>
                 </div>
@@ -462,20 +341,15 @@ export default function AgentExecutionTab({
           </div>
         </div>
 
-        {/* Recent Run History */}
-        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="bg-slate-50 px-5 py-3.5 border-b border-slate-200 flex items-center gap-2">
-            <History className="w-4 h-4 text-slate-500" />
-            <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-              Recent Runs ({runHistory.length})
-            </span>
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+          <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-800">Recent Runs</span>
+            <span className="text-[11px] text-slate-400">{runHistory.length}</span>
           </div>
 
-          <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+          <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
             {runHistory.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-400">
-                No past runs recorded yet.
-              </div>
+              <div className="p-6 text-center text-xs text-slate-400">No history yet.</div>
             ) : (
               runHistory.slice(0, 6).map((run) => {
                 const isSelected = activeRun?.id === run.id;
@@ -486,30 +360,32 @@ export default function AgentExecutionTab({
                     type="button"
                     disabled={isRunning}
                     onClick={() => selectAgentRun && selectAgentRun(run)}
-                    className={`w-full text-left p-3.5 transition-colors cursor-pointer disabled:cursor-not-allowed ${
-                      isSelected ? 'bg-emerald-50/70' : 'hover:bg-slate-50'
+                    className={`w-full text-left px-4 py-3 flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                      isSelected ? 'bg-emerald-50/60' : 'hover:bg-slate-50'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                        className={`w-2 h-2 rounded-full shrink-0 ${
                           statusUpper === 'COMPLETED'
-                            ? 'bg-emerald-100 text-emerald-800'
+                            ? 'bg-emerald-500'
                             : statusUpper === 'FAILED'
-                            ? 'bg-rose-100 text-rose-800'
-                            : 'bg-amber-100 text-amber-800'
+                            ? 'bg-rose-500'
+                            : 'bg-amber-500'
                         }`}
-                      >
-                        {statusUpper}
-                      </span>
-                      <span className="text-[11px] text-slate-400">
-                        {run.started_at ? new Date(run.started_at).toLocaleTimeString() : ''}
-                      </span>
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-slate-800">
+                          {run.jobs_matched ?? 0} matched
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          {run.started_at ? new Date(run.started_at).toLocaleString() : ''}
+                        </div>
+                      </div>
                     </div>
-                    <div className="mt-1.5 flex items-center justify-between text-xs text-slate-700 font-medium">
-                      <span>{run.jobs_matched ?? 0} matched</span>
-                      <span className="text-[11px] text-slate-500">+{run.jobs_discovered ?? 0} new</span>
-                    </div>
+                    <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                      +{run.jobs_discovered ?? 0}
+                    </span>
                   </button>
                 );
               })
