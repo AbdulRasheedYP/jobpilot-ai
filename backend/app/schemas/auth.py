@@ -3,6 +3,63 @@ import uuid
 from typing import Literal, Optional
 from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
 
+DISPOSABLE_EMAIL_DOMAINS = {
+    "mailinator.com",
+    "tempmail.com",
+    "temp-mail.org",
+    "10minutemail.com",
+    "guerrillamail.com",
+    "yopmail.com",
+    "trashmail.com",
+    "fakeinbox.com",
+    "throwawaymail.com",
+    "getnada.com",
+    "sharklasers.com",
+    "dispostable.com",
+    "maildrop.cc",
+}
+
+COMMON_DOMAIN_TYPOS = {
+    "gmial.com": "gmail.com",
+    "gmal.com": "gmail.com",
+    "gamil.com": "gmail.com",
+    "gnail.com": "gmail.com",
+    "gmail.co": "gmail.com",
+    "gmail.con": "gmail.com",
+    "gmail.cm": "gmail.com",
+    "yaho.com": "yahoo.com",
+    "yahooo.com": "yahoo.com",
+    "yahho.com": "yahoo.com",
+    "hotmal.com": "hotmail.com",
+    "outlok.com": "outlook.com",
+}
+
+
+def validate_strict_email(email: EmailStr) -> str:
+    """Normalize email and enforce strict domain/Gmail syntax and anti-disposable checks."""
+    cleaned = str(email).strip().lower()
+    if "@" not in cleaned:
+        raise ValueError("Please enter a valid email address.")
+    local, domain = cleaned.rsplit("@", 1)
+
+    if domain in COMMON_DOMAIN_TYPOS:
+        suggested = COMMON_DOMAIN_TYPOS[domain]
+        raise ValueError(f"Invalid email domain '{domain}'. Did you mean @{suggested}?")
+
+    if domain in DISPOSABLE_EMAIL_DOMAINS:
+        raise ValueError("Disposable or temporary email addresses are not allowed.")
+
+    if domain in {"gmail.com", "googlemail.com"}:
+        base_local = local.split("+", 1)[0]
+        if len(base_local) < 6 or len(base_local) > 30:
+            raise ValueError("Gmail usernames must be between 6 and 30 characters long.")
+        if base_local.startswith(".") or base_local.endswith(".") or ".." in base_local:
+            raise ValueError("Invalid Gmail address format (check dots in username).")
+        if not re.fullmatch(r"[a-z0-9.]+", base_local):
+            raise ValueError("Gmail usernames may only contain letters, numbers, and dots.")
+
+    return cleaned
+
 
 def validate_strong_password(password: str) -> str:
     """Enforce production-grade password complexity on registration and resets."""
@@ -41,7 +98,7 @@ class RegisterRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def normalize_email(cls, v: EmailStr) -> str:
-        return str(v).strip().lower()
+        return validate_strict_email(v)
 
     @field_validator("password")
     @classmethod
@@ -60,12 +117,15 @@ class LoginRequest(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    access_token: str
+    access_token: Optional[str] = None
     token_type: str = "bearer"
-    expires_in: int
+    expires_in: int = 0
+    email: Optional[str] = None
     email_verified: bool = False
     auth_provider: str = "email"
     verification_otp_sent: bool = False
+    requires_verification: bool = False
+    message: Optional[str] = None
 
 
 class UserOut(BaseModel):

@@ -85,7 +85,9 @@ export const registerUser = async (fullName, email, password) => {
     { full_name: fullName, email, password },
     'Registration failed'
   );
-  setAuthToken(data.access_token);
+  if (data.access_token) {
+    setAuthToken(data.access_token);
+  }
   localStorage.setItem('jobpilot_email', email.trim().toLowerCase());
   return data;
 };
@@ -102,8 +104,16 @@ export const sendEmailOTP = async (email, purpose = 'verify_email') =>
 export const resendEmailOTP = async (email, purpose = 'verify_email') =>
   postAuthJson('/auth/resend-otp', { email, purpose }, 'Failed to resend OTP');
 
-export const verifyEmailOTP = async (email, otp) =>
-  postAuthJson('/auth/verify-email', { email, otp }, 'Invalid or expired OTP');
+export const verifyEmailOTP = async (email, otp) => {
+  const data = await postAuthJson('/auth/verify-email', { email, otp }, 'Invalid or expired OTP');
+  if (data.access_token) {
+    setAuthToken(data.access_token);
+  }
+  if (data.email) {
+    localStorage.setItem('jobpilot_email', data.email);
+  }
+  return data;
+};
 
 export const forgotPasswordOTP = async (email) =>
   postAuthJson('/auth/forgot-password', { email }, 'Failed to request password reset');

@@ -156,16 +156,28 @@ export default function AuthPage({ onAuthSuccess }) {
 
     try {
       if (mode === 'login') {
-        await loginUser(email, password);
-        onAuthSuccess();
-        return;
+        try {
+          await loginUser(email, password);
+          onAuthSuccess();
+          return;
+        } catch (loginErr) {
+          if (loginErr?.data?.detail?.error?.code === 'EMAIL_NOT_VERIFIED') {
+            setCooldown(authConfig.otp_resend_cooldown_seconds || 60);
+            setInfoMsg(loginErr?.message || `Please verify your email (${email}) using the 6-digit OTP.`);
+            setOtp('');
+            setMode('verify_email');
+            return;
+          }
+          throw loginErr;
+        }
       }
 
       if (mode === 'register') {
         const resData = await registerUser(fullName, email, password);
-        if (resData?.verification_otp_sent) {
+        if (resData?.requires_verification || !resData?.access_token) {
           setCooldown(authConfig.otp_resend_cooldown_seconds || 60);
-          setInfoMsg(`Verification code sent to ${email.trim().toLowerCase()}.`);
+          setInfoMsg(resData?.message || `Verification code sent to ${email.trim().toLowerCase()}.`);
+          setOtp('');
           setMode('verify_email');
           return;
         }
@@ -500,16 +512,6 @@ export default function AuthPage({ onAuthSuccess }) {
                 </>
               )}
             </button>
-
-            {mode === 'verify_email' && (
-              <button
-                type="button"
-                onClick={onAuthSuccess}
-                className="w-full py-2 text-xs font-semibold text-slate-500 hover:text-slate-700 cursor-pointer"
-              >
-                Skip for now &amp; verify later in Account Security
-              </button>
-            )}
           </form>
 
           {(mode === 'login' || mode === 'register') && authConfig.google_enabled && (

@@ -67,14 +67,21 @@ def _create_default_preferences(db: Session, user_id: uuid.UUID) -> None:
     db.add(pref)
 
 
-def _issue_token_response(user: UserProfile, verification_otp_sent: bool = False) -> TokenResponse:
+def _issue_token_response(
+    user: UserProfile,
+    verification_otp_sent: bool = False,
+    message: Optional[str] = None,
+) -> TokenResponse:
     return TokenResponse(
         access_token=create_access_token(subject=user.id),
         token_type="bearer",
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        email=user.email,
         email_verified=bool(getattr(user, "email_verified", False)),
         auth_provider=getattr(user, "auth_provider", "email") or "email",
         verification_otp_sent=verification_otp_sent,
+        requires_verification=False,
+        message=message,
     )
 
 
@@ -241,10 +248,8 @@ def register_user(db: Session, payload: RegisterRequest, client_ip: str = "local
     db.add(user)
     db.flush()
     _create_default_preferences(db, user.id)
-    db.commit()
-    db.refresh(user)
 
-    verification_sent = False
+    # When Email OTP delivery is configured, require OTP verification BEFORE granting a session token.
     if is_email_delivery_configured():
         try:
             _create_and_send_otp(
@@ -253,11 +258,33 @@ def register_user(db: Session, payload: RegisterRequest, client_ip: str = "local
                 purpose="verify_email",
                 full_name=user.full_name,
             )
-            verification_sent = True
+        except HTTPException:
+            db.rollback()
+            raise
         except Exception as exc:
-            logger.warning("Post-register verification email skipped: %s", exc)
+            db.rollback()
+            logger.error("Verification OTP send failed during signup: %s", exc)
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Could not deliver verification OTP to your email. Please try again.",
+            )
 
-    return _issue_token_response(user, verification_otp_sent=verification_sent)
+        db.refresh(user)
+        return TokenResponse(
+            access_token=None,
+            token_type="bearer",
+            expires_in=0,
+            email=user.email,
+            email_verified=False,
+            auth_provider="email",
+            verification_otp_sent=True,
+            requires_verification=True,
+            message=f"6-digit verification OTP sent to {clean_email}. Please verify to continue.",
+        )
+
+    db.commit()
+    db.refresh(user)
+    return _issue_token_response(user, verification_otp_sent=False)
 
 
 def authenticate_user(db: Session, login_data: LoginRequest, client_ip: str = "local") -> TokenResponse:
@@ -276,6 +303,29 @@ def authenticate_user(db: Session, login_data: LoginRequest, client_ip: str = "l
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={"error": {"code": "UNAUTHORIZED", "message": "Incorrect email or password"}},
+        )
+
+    if is_email_delivery_configured() and not user.email_verified:
+        try:
+            _create_and_send_otp(
+                db=db,
+                email=clean_email,
+                purpose="verify_email",
+                full_name=user.full_name,
+            )
+        except HTTPException as exc:
+            # If OTP is simply in cooldown, still direct user to enter their existing OTP
+            if exc.status_code != status.HTTP_429_TOO_MANY_REQUESTS:
+                raise
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error": {
+                    "code": "EMAIL_NOT_VERIFIED",
+                    "message": f"Email not verified yet. Enter the 6-digit OTP sent to {clean_email}.",
+                },
+                "email": clean_email,
+            },
         )
 
     return _issue_token_response(user)
@@ -337,7 +387,7 @@ def verify_email_otp(
     db: Session,
     payload: VerifyEmailOTPRequest,
     client_ip: str = "local",
-) -> dict:
+) -> TokenResponse:
     clean_email = payload.email.strip().lower()
     auth_rate_limiter.check_and_record(
         bucket="verify_email",
@@ -352,12 +402,13 @@ def verify_email_otp(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found.")
 
     if user.email_verified:
-        return {"message": "Email address is already verified."}
+        return _issue_token_response(user, message="Email address is already verified.")
 
     _consume_valid_otp(db=db, email=clean_email, purpose="verify_email", otp_code=payload.otp)
     user.email_verified = True
     db.commit()
-    return {"message": "Email verified successfully!"}
+    db.refresh(user)
+    return _issue_token_response(user, message="Email verified successfully!")
 
 
 def forgot_password(

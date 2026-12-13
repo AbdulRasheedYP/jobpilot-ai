@@ -76,13 +76,13 @@ def send_or_resend_otp(
     return auth_service.send_or_resend_otp(db=db, payload=payload, client_ip=_client_ip(request))
 
 
-@router.post("/verify-email", response_model=MessageResponse)
+@router.post("/verify-email", response_model=TokenResponse)
 def verify_email(
     payload: VerifyEmailOTPRequest,
     request: Request,
     db: Session = Depends(get_db),
 ):
-    """Verify the user's email ownership using their active 6-digit OTP."""
+    """Verify the user's email ownership using their active 6-digit OTP and issue a JWT."""
     return auth_service.verify_email_otp(db=db, payload=payload, client_ip=_client_ip(request))
 
 

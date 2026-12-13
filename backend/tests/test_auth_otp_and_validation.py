@@ -40,6 +40,27 @@ async def test_strong_password_validation_on_register(async_client: AsyncClient)
 
 
 @pytest.mark.asyncio
+async def test_strict_gmail_and_disposable_email_validation(async_client: AsyncClient):
+    invalid_emails = [
+        "ab@gmail.com",            # Gmail username < 6 chars
+        "foo..bar@gmail.com",      # Double dot in Gmail
+        ".leading@gmail.com",      # Leading dot in Gmail
+        "user@gmial.com",          # Common Gmail typo
+        "burner@mailinator.com",   # Disposable email domain
+    ]
+    for bad_email in invalid_emails:
+        resp = await async_client.post(
+            "/api/v1/auth/register",
+            json={
+                "full_name": "Candidate Test",
+                "email": bad_email,
+                "password": "StrongPass123!",
+            },
+        )
+        assert resp.status_code == 422, f"Expected 422 for invalid email {bad_email}"
+
+
+@pytest.mark.asyncio
 async def test_send_otp_fails_honestly_when_resend_unconfigured(
     async_client: AsyncClient, test_user: UserProfile, monkeypatch
 ):
@@ -75,10 +96,20 @@ async def test_email_otp_verify_resend_cooldown_and_attempt_limit(
             },
         )
         assert reg_resp.status_code == 201
+        assert reg_resp.json()["requires_verification"] is True
+        assert reg_resp.json()["access_token"] is None
         assert reg_resp.json()["verification_otp_sent"] is True
         assert reg_resp.json()["email_verified"] is False
         assert len(sent_codes) == 1
         first_otp = sent_codes[0][1]
+
+        # Login before email OTP verification is blocked with 403 EMAIL_NOT_VERIFIED
+        unverified_login = await async_client.post(
+            "/api/v1/auth/login",
+            json={"email": "arjun@example.com", "password": "StrongPass123!"},
+        )
+        assert unverified_login.status_code == 403
+        assert unverified_login.json()["detail"]["error"]["code"] == "EMAIL_NOT_VERIFIED"
 
         # Immediate resend -> 429 cooldown enforced
         resend_too_fast = await async_client.post(
@@ -125,6 +156,8 @@ async def test_email_otp_verify_resend_cooldown_and_attempt_limit(
             json={"email": "arjun@example.com", "otp": fresh_otp},
         )
         assert ok_verify.status_code == 200
+        assert ok_verify.json()["access_token"] is not None
+        assert ok_verify.json()["email_verified"] is True
 
         db_session.refresh(
             db_session.query(UserProfile).filter(UserProfile.email == "arjun@example.com").first()
