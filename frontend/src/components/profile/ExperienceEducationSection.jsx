@@ -13,11 +13,11 @@ export function ExperienceSection({
   const list = experience || [];
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+    <div className="bg-white rounded-2xl border border-[#D5E9E6] p-6 shadow-sm space-y-5">
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div>
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Briefcase className="w-5 h-5 text-emerald-600" />
+            <Briefcase className="w-5 h-5 text-[#0F766E]" />
             <span>Work Experience ({list.length})</span>
           </h3>
           <p className="text-xs text-slate-500 mt-1">
@@ -26,7 +26,7 @@ export function ExperienceSection({
         </div>
         <button
           onClick={() => setShowAddExp(!showAddExp)}
-          className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 cursor-pointer"
+          className="text-xs font-semibold text-[#0F766E] hover:text-[#0F766E] flex items-center gap-1 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>{showAddExp ? 'Cancel' : 'Add Experience'}</span>
@@ -34,7 +34,7 @@ export function ExperienceSection({
       </div>
 
       {showAddExp && (
-        <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3 text-xs">
+        <div className="p-4 bg-[#F3F9F8] rounded-xl border border-[#D5E9E6] space-y-3 text-xs">
           <h4 className="font-bold text-slate-800">Add New Experience</h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
@@ -42,28 +42,28 @@ export function ExperienceSection({
               placeholder="Company name"
               value={newExp?.company || ''}
               onChange={(e) => setNewExp({ ...(newExp || {}), company: e.target.value })}
-              className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-900"
+              className="px-3 py-1.5 bg-white border border-[#D5E9E6] rounded-lg text-slate-900"
             />
             <input
               type="text"
               placeholder="Role title"
               value={newExp?.title || ''}
               onChange={(e) => setNewExp({ ...(newExp || {}), title: e.target.value })}
-              className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-900"
+              className="px-3 py-1.5 bg-white border border-[#D5E9E6] rounded-lg text-slate-900"
             />
             <input
               type="text"
               placeholder="Start Date (e.g. 2023-01)"
               value={newExp?.start_date || ''}
               onChange={(e) => setNewExp({ ...(newExp || {}), start_date: e.target.value })}
-              className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-900"
+              className="px-3 py-1.5 bg-white border border-[#D5E9E6] rounded-lg text-slate-900"
             />
             <input
               type="text"
               placeholder="End Date (e.g. Present)"
               value={newExp?.end_date || ''}
               onChange={(e) => setNewExp({ ...(newExp || {}), end_date: e.target.value })}
-              className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-900"
+              className="px-3 py-1.5 bg-white border border-[#D5E9E6] rounded-lg text-slate-900"
             />
           </div>
           <textarea
@@ -71,11 +71,11 @@ export function ExperienceSection({
             value={newExp?.description || ''}
             onChange={(e) => setNewExp({ ...(newExp || {}), description: e.target.value })}
             rows={2}
-            className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-900"
+            className="w-full px-3 py-1.5 bg-white border border-[#D5E9E6] rounded-lg text-slate-900"
           />
           <button
             onClick={handleAddExperience}
-            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-xs cursor-pointer"
+            className="px-3 py-1.5 bg-[#0F766E] hover:bg-teal-800 text-white font-semibold rounded-lg text-xs cursor-pointer"
           >
             Save Experience
           </button>
@@ -103,7 +103,7 @@ export function ExperienceSection({
             return (
               <div
                 key={idx}
-                className="p-3.5 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 transition-all flex items-start justify-between gap-3 text-xs"
+                className="p-3.5 rounded-xl border border-slate-100 bg-[#F3F9F8]/50 hover:bg-[#F3F9F8] transition-all flex items-start justify-between gap-3 text-xs"
               >
                 <div className="space-y-1 flex-1">
                   <div className="flex items-center gap-2">
@@ -111,7 +111,7 @@ export function ExperienceSection({
                     {company && (
                       <>
                         <span className="text-slate-400">•</span>
-                        <span className="text-emerald-700 font-semibold">{company}</span>
+                        <span className="text-[#0F766E] font-semibold">{company}</span>
                       </>
                     )}
                   </div>
@@ -134,7 +134,7 @@ export function ExperienceSection({
             );
           })
         ) : (
-          <div className="text-center py-6 border border-dashed border-slate-200 rounded-xl text-slate-400 text-xs">
+          <div className="text-center py-6 border border-dashed border-[#D5E9E6] rounded-xl text-slate-400 text-xs">
             No experience recorded. Click &quot;Add Experience&quot; above or upload a CV.
           </div>
         )}
@@ -155,11 +155,11 @@ export function EducationSection({
   const list = education || [];
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+    <div className="bg-white rounded-2xl border border-[#D5E9E6] p-6 shadow-sm space-y-5">
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div>
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <GraduationCap className="w-5 h-5 text-emerald-600" />
+            <GraduationCap className="w-5 h-5 text-[#0F766E]" />
             <span>Education Credentials ({list.length})</span>
           </h3>
           <p className="text-xs text-slate-500 mt-1">
@@ -168,7 +168,7 @@ export function EducationSection({
         </div>
         <button
           onClick={() => setShowAddEdu(!showAddEdu)}
-          className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 cursor-pointer"
+          className="text-xs font-semibold text-[#0F766E] hover:text-[#0F766E] flex items-center gap-1 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>{showAddEdu ? 'Cancel' : 'Add Education'}</span>
@@ -176,7 +176,7 @@ export function EducationSection({
       </div>
 
       {showAddEdu && (
-        <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3 text-xs">
+        <div className="p-4 bg-[#F3F9F8] rounded-xl border border-[#D5E9E6] space-y-3 text-xs">
           <h4 className="font-bold text-slate-800">Add New Credential</h4>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <input
@@ -184,26 +184,26 @@ export function EducationSection({
               placeholder="Institution / University"
               value={newEdu?.institution || ''}
               onChange={(e) => setNewEdu({ ...(newEdu || {}), institution: e.target.value })}
-              className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-900"
+              className="px-3 py-1.5 bg-white border border-[#D5E9E6] rounded-lg text-slate-900"
             />
             <input
               type="text"
               placeholder="Degree (e.g. B.Tech CS)"
               value={newEdu?.degree || ''}
               onChange={(e) => setNewEdu({ ...(newEdu || {}), degree: e.target.value })}
-              className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-900"
+              className="px-3 py-1.5 bg-white border border-[#D5E9E6] rounded-lg text-slate-900"
             />
             <input
               type="number"
               placeholder="Graduation Year (e.g. 2024)"
               value={newEdu?.graduation_year || ''}
               onChange={(e) => setNewEdu({ ...(newEdu || {}), graduation_year: e.target.value })}
-              className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-900"
+              className="px-3 py-1.5 bg-white border border-[#D5E9E6] rounded-lg text-slate-900"
             />
           </div>
           <button
             onClick={handleAddEducation}
-            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-xs cursor-pointer"
+            className="px-3 py-1.5 bg-[#0F766E] hover:bg-teal-800 text-white font-semibold rounded-lg text-xs cursor-pointer"
           >
             Save Education
           </button>
@@ -221,7 +221,7 @@ export function EducationSection({
             return (
               <div
                 key={idx}
-                className="p-3.5 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 transition-all flex items-start justify-between gap-3 text-xs"
+                className="p-3.5 rounded-xl border border-slate-100 bg-[#F3F9F8]/50 hover:bg-[#F3F9F8] transition-all flex items-start justify-between gap-3 text-xs"
               >
                 <div className="space-y-0.5">
                   <span className="font-bold text-slate-900 text-sm block">{degree}</span>
@@ -240,7 +240,7 @@ export function EducationSection({
             );
           })
         ) : (
-          <div className="text-center py-6 border border-dashed border-slate-200 rounded-xl text-slate-400 text-xs">
+          <div className="text-center py-6 border border-dashed border-[#D5E9E6] rounded-xl text-slate-400 text-xs">
             No education recorded. Click &quot;Add Education&quot; above or upload a CV.
           </div>
         )}

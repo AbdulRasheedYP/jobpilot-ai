@@ -92,11 +92,11 @@ export default function SecuritySection({ user, onChangePassword, onEmailVerifie
   return (
     <div className="space-y-5 animate-fadeIn">
       {/* Email Verification Status Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+      <div className="bg-white rounded-2xl border border-[#D5E9E6] p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <Mail className="w-5 h-5 text-emerald-600" />
+              <Mail className="w-5 h-5 text-[#0F766E]" />
               <span>Email Verification &amp; Sign-In Method</span>
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -105,8 +105,8 @@ export default function SecuritySection({ user, onChangePassword, onEmailVerifie
           </div>
 
           {emailVerified ? (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5F3] text-[#0F766E] border border-[#B7DCD6]">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#0F766E]" />
               <span>Email Verified</span>
             </span>
           ) : (
@@ -128,7 +128,7 @@ export default function SecuritySection({ user, onChangePassword, onEmailVerifie
                 type="button"
                 disabled={sendingOtp || !user?.email}
                 onClick={() => handleSendVerificationOtp(false)}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold rounded-xl inline-flex items-center gap-2 transition-all cursor-pointer"
+                className="px-4 py-2 bg-[#0F766E] hover:bg-teal-800 disabled:opacity-50 text-white font-bold rounded-xl inline-flex items-center gap-2 transition-all cursor-pointer"
               >
                 {sendingOtp ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
                 <span>{sendingOtp ? 'Sending OTP...' : 'Send Verification OTP'}</span>
@@ -140,7 +140,7 @@ export default function SecuritySection({ user, onChangePassword, onEmailVerifie
                   <button
                     type="submit"
                     disabled={verifyingOtp || otpCode.length !== 6}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2 bg-[#0F766E] hover:bg-teal-800 disabled:opacity-50 text-white font-bold rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     {verifyingOtp ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
                     <span>Verify Code</span>
@@ -161,11 +161,11 @@ export default function SecuritySection({ user, onChangePassword, onEmailVerifie
       </div>
 
       {/* Password Update Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-5">
+      <div className="bg-white rounded-2xl border border-[#D5E9E6] p-6 shadow-xs space-y-5">
         <div className="border-b border-slate-100 pb-3 flex items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <Lock className="w-5 h-5 text-emerald-600" />
+              <Lock className="w-5 h-5 text-[#0F766E]" />
               <span>Change Password</span>
             </h3>
             <p className="text-xs text-slate-500 mt-1">
@@ -192,7 +192,7 @@ export default function SecuritySection({ user, onChangePassword, onEmailVerifie
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder="Enter current password"
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:bg-white"
+              className="w-full px-3 py-2 bg-[#F3F9F8] border border-[#D5E9E6] rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#0F766E] focus:bg-white"
             />
           </div>
 
@@ -206,7 +206,7 @@ export default function SecuritySection({ user, onChangePassword, onEmailVerifie
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Enter new strong password"
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:bg-white"
+              className="w-full px-3 py-2 bg-[#F3F9F8] border border-[#D5E9E6] rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#0F766E] focus:bg-white"
             />
           </div>
 
@@ -218,8 +218,8 @@ export default function SecuritySection({ user, onChangePassword, onEmailVerifie
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Re-enter new password"
-              className={`w-full px-3 py-2 bg-slate-50 border rounded-lg text-slate-900 focus:outline-none focus:ring-1 ${
-                mismatch ? 'border-rose-400 focus:ring-rose-500' : 'border-slate-200 focus:ring-emerald-500'
+              className={`w-full px-3 py-2 bg-[#F3F9F8] border rounded-lg text-slate-900 focus:outline-none focus:ring-1 ${
+                mismatch ? 'border-rose-400 focus:ring-rose-500' : 'border-[#D5E9E6] focus:ring-[#0F766E]'
               } focus:bg-white`}
             />
             {mismatch && (
@@ -232,7 +232,7 @@ export default function SecuritySection({ user, onChangePassword, onEmailVerifie
           <button
             type="submit"
             disabled={saving || mismatch || !newPassword || !currentPassword}
-            className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold rounded-xl inline-flex items-center gap-2 transition-all cursor-pointer"
+            className="px-5 py-2.5 bg-[#0F766E] hover:bg-teal-800 disabled:opacity-50 text-white font-bold rounded-xl inline-flex items-center gap-2 transition-all cursor-pointer"
           >
             {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
             <span>{saving ? 'Updating...' : 'Update Password'}</span>

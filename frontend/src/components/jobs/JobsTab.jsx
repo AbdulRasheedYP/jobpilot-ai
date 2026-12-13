@@ -61,12 +61,12 @@ export default function JobsTab({
   }, [jobs, searchTerm, remoteFilter, hideApplied, strongOnly, savedOnly, sortBy]);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4 sm:space-y-5">
+    <div className="bg-white rounded-2xl border border-[#D5E9E6] p-4 sm:p-6 shadow-sm space-y-4 sm:space-y-5">
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div>
           <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
+            <ShieldCheck className="w-5 h-5 text-[#0F766E] shrink-0" />
             <span>Step 4: Validated Real Jobs ({filteredJobs.length})</span>
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -80,7 +80,7 @@ export default function JobsTab({
             onClick={() => onToggleValidatedOnly(!validatedOnly)}
             className={`flex-1 sm:flex-none justify-center px-3 py-2 text-xs font-semibold rounded-xl border flex items-center gap-1.5 cursor-pointer transition-all ${
               validatedOnly
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                ? 'bg-[#E8F5F3] border-[#B7DCD6] text-[#134E4A]'
                 : 'bg-amber-50 border-amber-200 text-amber-800'
             }`}
             title="Toggle between strictly validated matches and all evaluated jobs"
@@ -91,7 +91,7 @@ export default function JobsTab({
 
           <button
             onClick={() => setActiveTab('agent')}
-            className="flex-1 sm:flex-none justify-center px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer"
+            className="flex-1 sm:flex-none justify-center px-3.5 py-2 bg-[#0F766E] hover:bg-teal-800 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer"
           >
             <Sliders className="w-3.5 h-3.5" />
             <span>Refine Search</span>
@@ -101,14 +101,14 @@ export default function JobsTab({
 
       {/* Quick Filter Toolbar (shown when jobs exist) */}
       {jobs.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#F3F9F8] border border-[#D5E9E6]/80">
           <div className="relative flex-1 min-w-[200px]">
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Filter results by title, company, or city..."
-              className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              className="w-full pl-8 pr-3 py-1.5 bg-white border border-[#D5E9E6] rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#0F766E]"
             />
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
           </div>
@@ -120,7 +120,7 @@ export default function JobsTab({
               className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer transition-all ${
                 remoteFilter === 'remote'
                   ? 'bg-blue-50 border-blue-200 text-blue-700'
-                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                  : 'bg-white border-[#D5E9E6] text-slate-600 hover:bg-slate-100'
               }`}
             >
               Remote Only
@@ -130,8 +130,8 @@ export default function JobsTab({
               onClick={() => setStrongOnly(!strongOnly)}
               className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer transition-all ${
                 strongOnly
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                  ? 'bg-[#E8F5F3] border-[#B7DCD6] text-[#0F766E]'
+                  : 'bg-white border-[#D5E9E6] text-slate-600 hover:bg-slate-100'
               }`}
             >
               80%+ Strong Fit
@@ -142,7 +142,7 @@ export default function JobsTab({
               className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer transition-all inline-flex items-center gap-1 ${
                 savedOnly
                   ? 'bg-amber-50 border-amber-200 text-amber-800'
-                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                  : 'bg-white border-[#D5E9E6] text-slate-600 hover:bg-slate-100'
               }`}
             >
               <Bookmark className={`w-3 h-3 ${savedOnly ? 'fill-amber-500 text-amber-600' : ''}`} />
@@ -153,8 +153,8 @@ export default function JobsTab({
               onClick={() => setHideApplied(!hideApplied)}
               className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer transition-all ${
                 hideApplied
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                  ? 'bg-[#E8F5F3] border-[#B7DCD6] text-[#0F766E]'
+                  : 'bg-white border-[#D5E9E6] text-slate-600 hover:bg-slate-100'
               }`}
             >
               Hide Applied
@@ -162,7 +162,7 @@ export default function JobsTab({
             <button
               type="button"
               onClick={() => setSortBy(sortBy === 'score' ? 'date' : 'score')}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer transition-all"
+              className="px-3 py-1.5 rounded-lg border border-[#D5E9E6] bg-white hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer transition-all"
               title="Toggle job sort order"
             >
               Sort: {sortBy === 'score' ? 'Best Match' : 'Newest'}
@@ -186,7 +186,7 @@ export default function JobsTab({
             return (
               <div
                 key={job.id}
-                className="p-5 rounded-xl border border-slate-200 hover:border-emerald-300 hover:shadow-md transition-all flex flex-col gap-4"
+                className="p-5 rounded-xl border border-[#D5E9E6] hover:border-[#99CDC5] hover:shadow-md transition-all flex flex-col gap-4"
               >
                 <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                   <div className="flex-1">
@@ -197,8 +197,8 @@ export default function JobsTab({
                           Remote
                         </span>
                       )}
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                        <Globe className="w-3 h-3 text-emerald-600" />
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-[#E8F5F3] text-[#0F766E] px-2.5 py-0.5 rounded-full border border-[#B7DCD6]">
+                        <Globe className="w-3 h-3 text-[#0F766E]" />
                         <span>{job.source_name || 'Verified Feed'}</span>
                       </span>
                       {job.eligibility_passed === false && (
@@ -239,12 +239,12 @@ export default function JobsTab({
                               key={step.key || step.step}
                               className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg border ${
                                 passed
-                                  ? 'bg-emerald-50/70 text-emerald-800 border-emerald-200'
+                                  ? 'bg-[#E8F5F3]/70 text-[#134E4A] border-[#B7DCD6]'
                                   : 'bg-rose-50 text-rose-700 border-rose-200'
                               }`}
                             >
                               {passed ? (
-                                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                <CheckCircle2 className="w-3 h-3 text-[#0F766E]" />
                               ) : (
                                 <XCircle className="w-3 h-3 text-rose-500" />
                               )}
@@ -276,7 +276,7 @@ export default function JobsTab({
                               key={s}
                               className={`text-xs font-medium px-2 py-0.5 rounded-md ${
                                 isMatched
-                                  ? 'bg-emerald-100 text-emerald-800 font-semibold border border-emerald-200'
+                                  ? 'bg-teal-100 text-[#134E4A] font-semibold border border-[#B7DCD6]'
                                   : 'bg-slate-100 text-slate-700'
                               }`}
                             >
@@ -293,7 +293,7 @@ export default function JobsTab({
                       <div
                         className={`text-2xl font-black ${
                           fitScore && fitScore >= 80
-                            ? 'text-emerald-600'
+                            ? 'text-[#0F766E]'
                             : fitScore && fitScore >= 60
                             ? 'text-blue-600'
                             : 'text-slate-600'
@@ -311,7 +311,7 @@ export default function JobsTab({
                             href={applyUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex-1 py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                            className="flex-1 py-2 px-4 bg-[#0F766E] hover:bg-teal-800 text-white font-semibold text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-sm"
                             title="Open verified company job page to apply directly"
                           >
                             <span>Apply on Official Link</span>
@@ -326,7 +326,7 @@ export default function JobsTab({
                             className={`p-2 rounded-lg border transition-colors cursor-pointer disabled:opacity-60 ${
                               job.is_saved
                                 ? 'bg-amber-50 border-amber-200 text-amber-600'
-                                : 'bg-white border-slate-200 text-slate-400 hover:text-amber-600 hover:border-amber-200'
+                                : 'bg-white border-[#D5E9E6] text-slate-400 hover:text-amber-600 hover:border-amber-200'
                             }`}
                             title={job.is_saved ? 'Remove bookmark' : 'Save job bookmark'}
                           >
@@ -340,8 +340,8 @@ export default function JobsTab({
                       </div>
 
                       {job.is_applied ? (
-                        <span className="py-2 px-3 bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold text-xs rounded-lg flex items-center justify-center gap-1">
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span className="py-2 px-3 bg-[#E8F5F3] text-[#134E4A] border border-[#B7DCD6] font-semibold text-xs rounded-lg flex items-center justify-center gap-1">
+                          <Check className="w-3.5 h-3.5 text-[#0F766E]" />
                           <span>Tracked as Applied</span>
                         </span>
                       ) : (
@@ -349,12 +349,12 @@ export default function JobsTab({
                           type="button"
                           disabled={markingJobId === job.id}
                           onClick={() => handleMarkApplied(job.id)}
-                          className="py-2 px-3 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-700 border border-slate-200 font-medium text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="py-2 px-3 bg-white hover:bg-[#F3F9F8] disabled:opacity-60 text-slate-700 border border-[#D5E9E6] font-medium text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                           title="Mark this job as applied after submitting on the company site"
                         >
                           {markingJobId === job.id ? (
                             <>
-                              <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#0F766E]" />
                               <span>Tracking...</span>
                             </>
                           ) : (
@@ -372,7 +372,7 @@ export default function JobsTab({
             );
           })
         ) : jobs.length > 0 ? (
-          <div className="py-10 text-center text-xs text-slate-500 border border-dashed border-slate-200 rounded-xl space-y-2">
+          <div className="py-10 text-center text-xs text-slate-500 border border-dashed border-[#D5E9E6] rounded-xl space-y-2">
             <p>No jobs match your quick filter above.</p>
             <button
               type="button"
@@ -389,9 +389,9 @@ export default function JobsTab({
             </button>
           </div>
         ) : !hasEverRun ? (
-          <div className="flex flex-col items-center justify-center py-16 px-6 text-center border-2 border-dashed border-slate-200 rounded-xl">
-            <div className="w-16 h-16 bg-emerald-50 rounded-2xl flex items-center justify-center mb-5 border border-emerald-100">
-              <Bot className="w-8 h-8 text-emerald-600" />
+          <div className="flex flex-col items-center justify-center py-16 px-6 text-center border-2 border-dashed border-[#D5E9E6] rounded-xl">
+            <div className="w-16 h-16 bg-[#E8F5F3] rounded-2xl flex items-center justify-center mb-5 border border-[#D5E9E6]">
+              <Bot className="w-8 h-8 text-[#0F766E]" />
             </div>
             <h3 className="text-base font-bold text-slate-900 mb-2">Run Validated Job Search</h3>
             <p className="text-sm text-slate-500 max-w-md mb-4 leading-relaxed">
@@ -399,14 +399,14 @@ export default function JobsTab({
             </p>
             <button
               onClick={() => setActiveTab('agent')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0F766E] hover:bg-teal-800 text-white text-sm font-semibold rounded-xl shadow-sm transition-all cursor-pointer"
             >
               <Play className="w-4 h-4" />
               <span>Configure Search &amp; Run Validation</span>
             </button>
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center py-16 px-6 text-center border-2 border-dashed border-slate-200 rounded-xl">
+          <div className="flex flex-col items-center justify-center py-16 px-6 text-center border-2 border-dashed border-[#D5E9E6] rounded-xl">
             <div className="w-16 h-16 bg-amber-50 rounded-2xl flex items-center justify-center mb-5 border border-amber-100">
               <SearchX className="w-8 h-8 text-amber-500" />
             </div>

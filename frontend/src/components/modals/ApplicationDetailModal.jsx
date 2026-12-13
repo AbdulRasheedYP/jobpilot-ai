@@ -70,9 +70,9 @@ export default function ApplicationDetailModal({
         if (e.target === e.currentTarget) setViewingApp(null);
       }}
     >
-      <div className="bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl max-w-3xl w-full flex flex-col max-h-[92vh] sm:max-h-[90vh] overflow-hidden">
+      <div className="bg-white rounded-t-2xl sm:rounded-2xl border border-[#D5E9E6] shadow-2xl max-w-3xl w-full flex flex-col max-h-[92vh] sm:max-h-[90vh] overflow-hidden">
         {/* Modal Header */}
-        <div className="p-4 sm:p-6 border-b border-slate-200 flex items-start justify-between bg-slate-50/50">
+        <div className="p-4 sm:p-6 border-b border-[#D5E9E6] flex items-start justify-between bg-[#F3F9F8]/50">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-lg font-bold text-slate-900">
@@ -81,7 +81,7 @@ export default function ApplicationDetailModal({
               <span
                 className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                   viewingApp.status === 'APPLIED_CONFIRMED'
-                    ? 'bg-emerald-100 text-emerald-800'
+                    ? 'bg-teal-100 text-[#134E4A]'
                     : viewingApp.status === 'READY' || viewingApp.status === 'PREPARED'
                     ? 'bg-blue-100 text-blue-800'
                     : 'bg-amber-100 text-amber-800'
@@ -89,8 +89,8 @@ export default function ApplicationDetailModal({
               >
                 {String(viewingApp.status || '').replaceAll('_', ' ')}
               </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200">
-                <Globe className="w-3 h-3 text-emerald-600" />
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-[#E8F5F3] text-[#0F766E] px-2 py-0.5 rounded-full border border-[#B7DCD6]">
+                <Globe className="w-3 h-3 text-[#0F766E]" />
                 <span>Source: {viewingApp.source_name || viewingApp.job?.source_name || 'Direct Portal'}</span>
               </span>
             </div>
@@ -106,7 +106,7 @@ export default function ApplicationDetailModal({
                     href={viewingApp.job?.application_url || viewingApp.job?.canonical_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-emerald-600 hover:text-emerald-700 font-medium"
+                    className="inline-flex items-center gap-1 text-[#0F766E] hover:text-[#0F766E] font-medium"
                   >
                     <ExternalLink className="w-3 h-3" />
                     <span>View Portal Posting</span>
@@ -125,13 +125,13 @@ export default function ApplicationDetailModal({
         </div>
 
         {/* Modal Subtabs */}
-        <div className="flex border-b border-slate-200 bg-white px-6">
+        <div className="flex border-b border-[#D5E9E6] bg-white px-6">
           <button
             type="button"
             onClick={() => setModalTab('notes')}
             className={`py-3 px-4 border-b-2 font-semibold text-xs transition-colors cursor-pointer ${
               modalTab === 'notes'
-                ? 'border-emerald-600 text-emerald-600'
+                ? 'border-[#0F766E] text-[#0F766E]'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -142,7 +142,7 @@ export default function ApplicationDetailModal({
             onClick={() => setModalTab('resume')}
             className={`py-3 px-4 border-b-2 font-semibold text-xs transition-colors cursor-pointer ${
               modalTab === 'resume'
-                ? 'border-emerald-600 text-emerald-600'
+                ? 'border-[#0F766E] text-[#0F766E]'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -153,7 +153,7 @@ export default function ApplicationDetailModal({
             onClick={() => setModalTab('answers')}
             className={`py-3 px-4 border-b-2 font-semibold text-xs transition-colors cursor-pointer ${
               modalTab === 'answers'
-                ? 'border-emerald-600 text-emerald-600'
+                ? 'border-[#0F766E] text-[#0F766E]'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -162,7 +162,7 @@ export default function ApplicationDetailModal({
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 overflow-y-auto flex-1 bg-slate-50/40">
+        <div className="p-6 overflow-y-auto flex-1 bg-[#F3F9F8]/40">
           {modalTab === 'notes' && (
             <div className="space-y-4">
               <div className="space-y-2">
@@ -175,8 +175,8 @@ export default function ApplicationDetailModal({
                       onClick={() => setStageDraft(opt.id)}
                       className={`px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
                         stageDraft === opt.id
-                          ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
-                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                          ? 'bg-[#0F766E] border-[#0F766E] text-white shadow-xs'
+                          : 'bg-white border-[#D5E9E6] text-slate-600 hover:bg-[#F3F9F8]'
                       }`}
                     >
                       {opt.label}
@@ -194,7 +194,7 @@ export default function ApplicationDetailModal({
                   value={notesDraft}
                   onChange={(e) => setNotesDraft(e.target.value)}
                   placeholder="Add recruiter name, interview date, salary discussion, or follow-up reminders..."
-                  className="w-full p-3.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full p-3.5 rounded-xl bg-white border border-[#D5E9E6] text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0F766E]"
                 />
               </div>
 
@@ -203,7 +203,7 @@ export default function ApplicationDetailModal({
                   type="button"
                   disabled={savingNotes}
                   onClick={onSaveStageAndNotes}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs rounded-xl inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="px-4 py-2 bg-[#0F766E] hover:bg-teal-800 disabled:opacity-60 text-white font-bold text-xs rounded-xl inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{savingNotes ? 'Saving...' : 'Save Stage & Notes'}</span>
@@ -215,19 +215,19 @@ export default function ApplicationDetailModal({
           {modalTab === 'resume' && (
             <div className="space-y-4">
               {/* Attached File Banner */}
-              <div className="p-3.5 bg-emerald-50/80 border border-emerald-200 rounded-xl flex items-center justify-between">
+              <div className="p-3.5 bg-[#E8F5F3]/80 border border-[#B7DCD6] rounded-xl flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <FileCheck className="w-5 h-5 text-emerald-600" />
+                  <FileCheck className="w-5 h-5 text-[#0F766E]" />
                   <div>
-                    <div className="text-xs font-bold text-emerald-950">
+                    <div className="text-xs font-bold text-[#134E4A]">
                       {viewingApp.resume_file_name || (resumes && resumes[0]?.file_name) || 'Uploaded Resume Attached'}
                     </div>
-                    <div className="text-[11px] text-emerald-700">
+                    <div className="text-[11px] text-[#0F766E]">
                       Using your verified original uploaded CV file (No AI embellishments)
                     </div>
                   </div>
                 </div>
-                <span className="text-[10px] font-bold bg-white text-emerald-800 px-2.5 py-1 rounded-full border border-emerald-200 uppercase tracking-wide">
+                <span className="text-[10px] font-bold bg-white text-[#134E4A] px-2.5 py-1 rounded-full border border-[#B7DCD6] uppercase tracking-wide">
                   Original CV
                 </span>
               </div>
@@ -239,14 +239,14 @@ export default function ApplicationDetailModal({
                 <button
                   type="button"
                   onClick={() => handleCopyResume(viewingApp.tailored_resume_text)}
-                  className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-[#D5E9E6] rounded-lg hover:bg-[#F3F9F8] flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? <Check className="w-3.5 h-3.5 text-[#0F766E]" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copied ? 'Copied!' : 'Copy Summary'}</span>
                 </button>
               </div>
 
-              <pre className="p-4 rounded-xl bg-white border border-slate-200 text-xs font-mono whitespace-pre-wrap text-slate-800 leading-relaxed shadow-inner max-h-96 overflow-y-auto">
+              <pre className="p-4 rounded-xl bg-white border border-[#D5E9E6] text-xs font-mono whitespace-pre-wrap text-slate-800 leading-relaxed shadow-inner max-h-96 overflow-y-auto">
                 {viewingApp.tailored_resume_text ||
                   `Candidate Name: ${profile?.full_name || 'Candidate'}\nEmail: ${profile?.email || 'N/A'}\nPhone: ${profile?.phone || 'Not provided'}\nAttached File: ${viewingApp.resume_file_name || (resumes && resumes[0]?.file_name) || 'Uploaded CV'}\n\nKEY VERIFIED SKILLS\n${profile?.skills?.length ? profile.skills.join(', ') : 'No skills recorded'}\n\nSTATUS\nYour verified uploaded CV document will be transmitted directly with this application.`}
               </pre>
@@ -260,9 +260,9 @@ export default function ApplicationDetailModal({
               </span>
               {viewingApp.answers && viewingApp.answers.length > 0 ? (
                 viewingApp.answers.map((ans, idx) => (
-                  <div key={idx} className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1">
+                  <div key={idx} className="p-3.5 rounded-xl bg-white border border-[#D5E9E6] space-y-1">
                     <div className="text-xs font-bold text-slate-900">{ans.question}</div>
-                    <div className="text-xs text-slate-700 font-medium bg-slate-50 p-2 rounded-md border border-slate-100">
+                    <div className="text-xs text-slate-700 font-medium bg-[#F3F9F8] p-2 rounded-md border border-slate-100">
                       {ans.answer}
                     </div>
                   </div>
@@ -277,9 +277,9 @@ export default function ApplicationDetailModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-3.5 sm:p-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
+        <div className="p-3.5 sm:p-4 border-t border-[#D5E9E6] flex flex-wrap items-center justify-between gap-2 bg-white">
           <span className="hidden sm:flex text-xs text-slate-500 items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <ShieldCheck className="w-4 h-4 text-[#0F766E]" />
             <span>Verified with Zero-Hallucination Policy</span>
           </span>
           <div className="flex items-center justify-end space-x-2 w-full sm:w-auto">
@@ -294,7 +294,7 @@ export default function ApplicationDetailModal({
               <button
                 type="button"
                 onClick={() => handleSubmitApplication(viewingApp.id)}
-                className="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#0F766E] hover:bg-teal-800 rounded-lg shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>Submit Application Now</span>

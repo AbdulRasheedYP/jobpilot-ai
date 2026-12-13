@@ -86,10 +86,10 @@ export default function OtpBoxInput({ value = '', onChange, disabled = false, au
             onChange={(e) => handleChange(idx, e)}
             onKeyDown={(e) => handleKeyDown(idx, e)}
             onFocus={(e) => e.target.select()}
-            className={`h-10 sm:h-12 w-full rounded-xl border text-center font-mono text-base sm:text-lg font-bold transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+            className={`h-10 sm:h-12 w-full rounded-xl border text-center font-mono text-base sm:text-lg font-bold transition-all focus:outline-none focus:ring-2 focus:ring-teal-700/20 ${
               filled
-                ? 'border-emerald-500 bg-emerald-50/40 text-emerald-950 shadow-2xs'
-                : 'border-slate-200 bg-slate-50/80 text-slate-900 hover:border-slate-300 focus:border-emerald-500 focus:bg-white'
+                ? 'border-[#0F766E] bg-[#E8F5F3]/70 text-[#134E4A] shadow-2xs'
+                : 'border-[#D5E9E6] bg-white text-slate-900 hover:border-teal-300 focus:border-[#0F766E]'
             } disabled:opacity-50`}
           />
         );

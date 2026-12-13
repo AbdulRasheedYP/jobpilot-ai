@@ -68,31 +68,31 @@ export default function DashboardTab({
     <div className="flex flex-col gap-6">
       {/* KPI Metrics Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#D5E9E6] shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between gap-1">
             <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Validated Matches</span>
-            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+            <ShieldCheck className="w-4 h-4 text-[#0F766E] shrink-0" />
           </div>
           <div className="flex flex-wrap items-baseline justify-between gap-1 mt-2.5 sm:mt-3">
             <span className="text-2xl sm:text-3xl font-extrabold text-slate-900">{kpis.total_matches}</span>
-            <span className={`text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-md ${hasEverRun ? 'text-emerald-700 bg-emerald-50' : 'text-slate-500 bg-slate-100'}`}>
+            <span className={`text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-md ${hasEverRun ? 'text-[#0F766E] bg-[#E8F5F3]' : 'text-slate-500 bg-slate-100'}`}>
               {hasEverRun ? '3-Layer Verified' : 'Pending'}
             </span>
           </div>
         </div>
 
-        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#D5E9E6] shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between gap-1">
             <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Strong Fits (≥80%)</span>
-            <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
+            <Sparkles className="w-4 h-4 text-[#0F766E] shrink-0" />
           </div>
           <div className="flex flex-wrap items-baseline justify-between gap-1 mt-2.5 sm:mt-3">
-            <span className="text-2xl sm:text-3xl font-extrabold text-emerald-600">{kpis.strong_matches}</span>
-            <span className="text-[10px] sm:text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">Top Priority</span>
+            <span className="text-2xl sm:text-3xl font-extrabold text-[#0F766E]">{kpis.strong_matches}</span>
+            <span className="text-[10px] sm:text-[11px] font-semibold text-[#0F766E] bg-[#E8F5F3] px-2 py-0.5 rounded-md">Top Priority</span>
           </div>
         </div>
 
-        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#D5E9E6] shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between gap-1">
             <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Applications</span>
             <Briefcase className="w-4 h-4 text-blue-600 shrink-0" />
@@ -103,14 +103,14 @@ export default function DashboardTab({
           </div>
         </div>
 
-        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#D5E9E6] shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between gap-1">
             <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Confirmed Skills</span>
             <Zap className="w-4 h-4 text-amber-500 shrink-0" />
           </div>
           <div className="flex flex-wrap items-baseline justify-between gap-1 mt-2.5 sm:mt-3">
             <span className="text-2xl sm:text-3xl font-extrabold text-slate-800">{skillsCount}</span>
-            <span className={`text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-md ${skillsCount > 0 ? 'text-emerald-700 bg-emerald-50' : 'text-amber-700 bg-amber-50'}`}>
+            <span className={`text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-md ${skillsCount > 0 ? 'text-[#0F766E] bg-[#E8F5F3]' : 'text-amber-700 bg-amber-50'}`}>
               {skillsCount > 0 ? 'Profile Ready' : 'Needs CV'}
             </span>
           </div>
@@ -119,7 +119,7 @@ export default function DashboardTab({
 
       {/* Onboarding Stepper OR Validated Matches Grid */}
       {!hasEverRun ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-5">
+        <div className="bg-white rounded-2xl border border-[#D5E9E6] p-4 sm:p-6 shadow-sm space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
               <h2 className="text-base font-bold text-slate-900">Get Started in 3 Simple Steps</h2>
@@ -130,7 +130,7 @@ export default function DashboardTab({
             <button
               type="button"
               onClick={() => setActiveTab(nextAction.tab)}
-              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer transition-all"
+              className="px-4 py-2.5 bg-[#0F766E] hover:bg-teal-800 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer transition-all"
             >
               <span>{nextAction.cta}</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -147,19 +147,19 @@ export default function DashboardTab({
                   onClick={() => setActiveTab(step.tab)}
                   className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
                     step.done
-                      ? 'bg-emerald-50/60 border-emerald-200 hover:border-emerald-300'
-                      : 'bg-slate-50/70 border-slate-200 hover:border-emerald-300 hover:bg-white'
+                      ? 'bg-[#E8F5F3]/60 border-[#B7DCD6] hover:border-[#99CDC5]'
+                      : 'bg-[#F3F9F8]/70 border-[#D5E9E6] hover:border-[#99CDC5] hover:bg-white'
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <span
                       className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold ${
-                        step.done ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-700'
+                        step.done ? 'bg-[#0F766E] text-white' : 'bg-white border border-[#D5E9E6] text-slate-700'
                       }`}
                     >
                       {step.done ? <CheckCircle2 className="w-4 h-4" /> : step.num}
                     </span>
-                    <Icon className={`w-4 h-4 ${step.done ? 'text-emerald-600' : 'text-slate-400'}`} />
+                    <Icon className={`w-4 h-4 ${step.done ? 'text-[#0F766E]' : 'text-slate-400'}`} />
                   </div>
                   <div>
                     <h3 className="text-xs font-bold text-slate-900">{step.title}</h3>
@@ -171,7 +171,7 @@ export default function DashboardTab({
           </div>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <div className="bg-white rounded-2xl border border-[#D5E9E6] p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between mb-5 border-b border-slate-100 pb-4 gap-3">
             <div>
               <h2 className="text-base font-bold text-slate-900">Top Validated Real Jobs</h2>
@@ -185,15 +185,15 @@ export default function DashboardTab({
                 onClick={() => setActiveTab('execution')}
                 className="text-xs text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                <Activity className="w-3.5 h-3.5 text-emerald-600" />
+                <Activity className="w-3.5 h-3.5 text-[#0F766E]" />
                 <span>Execution Log</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('agent')}
-                className="text-xs text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg border border-emerald-200 font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                className="text-xs text-[#0F766E] bg-[#E8F5F3] hover:bg-teal-100 px-3 py-1.5 rounded-lg border border-[#B7DCD6] font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
               >
-                <Sliders className="w-3.5 h-3.5 text-emerald-600" />
+                <Sliders className="w-3.5 h-3.5 text-[#0F766E]" />
                 <span>Refine Search</span>
               </button>
               {jobs.length > 0 && (
@@ -237,7 +237,7 @@ export default function DashboardTab({
                 return (
                   <div
                     key={job.id}
-                    className="p-4 rounded-xl border border-slate-200 bg-slate-50/40 hover:border-emerald-300 hover:bg-white transition-all flex flex-col justify-between gap-3 shadow-2xs"
+                    className="p-4 rounded-xl border border-[#D5E9E6] bg-[#F3F9F8]/40 hover:border-[#99CDC5] hover:bg-white transition-all flex flex-col justify-between gap-3 shadow-2xs"
                   >
                     <div>
                       <div className="flex justify-between items-start gap-2">
@@ -252,7 +252,7 @@ export default function DashboardTab({
                           </p>
                         </div>
                         <div className="text-right shrink-0">
-                          <span className="text-base font-black text-emerald-600">
+                          <span className="text-base font-black text-[#0F766E]">
                             {score > 0 ? `${score.toFixed(0)}%` : 'New'}
                           </span>
                           <span className="block text-[10px] text-slate-400 font-medium">Match</span>
@@ -261,8 +261,8 @@ export default function DashboardTab({
 
                       {totalSteps > 0 && (
                         <div className="mt-2.5">
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-[#E8F5F3] text-[#0F766E] border border-[#B7DCD6] px-2 py-0.5 rounded-full">
+                            <CheckCircle2 className="w-3 h-3 text-[#0F766E]" />
                             <span>{passedCount}/{totalSteps} Gates Passed</span>
                           </span>
                         </div>
@@ -273,7 +273,7 @@ export default function DashboardTab({
                           job.skills_required.slice(0, 3).map((s) => (
                             <span
                               key={s}
-                              className="text-[11px] font-medium bg-white border border-slate-200 text-slate-700 px-2 py-0.5 rounded-md"
+                              className="text-[11px] font-medium bg-white border border-[#D5E9E6] text-slate-700 px-2 py-0.5 rounded-md"
                             >
                               {s}
                             </span>
@@ -289,7 +289,7 @@ export default function DashboardTab({
                         href={job.application_url || job.canonical_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1 shadow-2xs transition-all cursor-pointer shrink-0"
+                        className="px-3 py-1.5 bg-[#0F766E] hover:bg-teal-800 text-white text-xs font-semibold rounded-lg flex items-center gap-1 shadow-2xs transition-all cursor-pointer shrink-0"
                       >
                         <span>Apply</span>
                         <ExternalLink className="w-3 h-3" />

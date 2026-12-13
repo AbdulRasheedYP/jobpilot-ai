@@ -223,36 +223,36 @@ export default function AuthPage({ onAuthSuccess }) {
   ].filter(Boolean).length;
 
   const inputCls =
-    'w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all';
+    'w-full px-3.5 py-2.5 bg-white border border-[#D5E9E6] rounded-xl text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-[#0F766E] transition-all';
 
   return (
-    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-white animate-fadeIn">
+    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-[#F3F9F8] animate-fadeIn">
       <AuthShowcasePanel />
 
-      <div className="order-1 lg:order-2 lg:col-span-7 flex flex-col items-center justify-center px-4 py-7 sm:p-10 lg:p-12 bg-slate-50/40">
+      <div className="order-1 lg:order-2 lg:col-span-7 flex flex-col items-center justify-center px-4 py-7 sm:p-10 lg:p-12 bg-[#F3F9F8]">
         {/* Compact Mobile Brand Header (visible < lg) */}
         <div className="lg:hidden flex items-center gap-2.5 mb-5">
-          <div className="bg-emerald-500 text-white p-2 rounded-xl shadow-md shadow-emerald-500/25">
+          <div className="bg-[#0F766E] text-white p-2 rounded-xl shadow-md shadow-teal-900/15">
             <Bot className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-lg font-extrabold tracking-tight text-slate-900">JobPilot AI</span>
-            <p className="text-[10px] font-semibold text-emerald-600 uppercase tracking-wider">
+            <span className="text-lg font-extrabold tracking-tight text-[#134E4A]">JobPilot AI</span>
+            <p className="text-[10px] font-semibold text-[#0F766E] uppercase tracking-wider">
               Worldwide Job Search SaaS
             </p>
           </div>
         </div>
 
-        <div className="w-full max-w-[390px] bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-8 shadow-xs animate-slideUpFade">
+        <div className="w-full max-w-[390px] bg-white/95 rounded-2xl border border-[#D5E9E6] p-5 sm:p-8 shadow-sm shadow-teal-950/5 animate-slideUpFade">
           {(mode === 'login' || mode === 'register') && (
-            <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-6">
+            <div className="grid grid-cols-2 bg-[#E8F5F3] p-1 rounded-xl mb-6 border border-[#D5E9E6]/80">
               <button
                 type="button"
                 onClick={() => switchMode('login')}
                 className={`py-2 text-xs rounded-lg transition-all cursor-pointer ${
                   mode === 'login'
-                    ? 'bg-white text-slate-900 font-semibold shadow-2xs'
-                    : 'text-slate-500 font-medium hover:text-slate-800'
+                    ? 'bg-white text-[#134E4A] font-semibold shadow-2xs'
+                    : 'text-[#134E4A]/70 font-medium hover:text-[#134E4A]'
                 }`}
               >
                 Sign in
@@ -262,8 +262,8 @@ export default function AuthPage({ onAuthSuccess }) {
                 onClick={() => switchMode('register')}
                 className={`py-2 text-xs rounded-lg transition-all cursor-pointer ${
                   mode === 'register'
-                    ? 'bg-white text-slate-900 font-semibold shadow-2xs'
-                    : 'text-slate-500 font-medium hover:text-slate-800'
+                    ? 'bg-white text-[#134E4A] font-semibold shadow-2xs'
+                    : 'text-[#134E4A]/70 font-medium hover:text-[#134E4A]'
                 }`}
               >
                 Create account
@@ -307,8 +307,8 @@ export default function AuthPage({ onAuthSuccess }) {
           )}
 
           {infoMsg && (
-            <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs flex items-start gap-2 animate-fadeIn">
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+            <div className="mb-4 p-3 rounded-xl bg-[#E8F5F3] border border-[#B7DCD6] text-[#134E4A] text-xs flex items-start gap-2 animate-fadeIn">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[#0F766E]" />
               <span>{infoMsg}</span>
             </div>
           )}
@@ -350,7 +350,7 @@ export default function AuthPage({ onAuthSuccess }) {
                     type="button"
                     disabled={cooldown > 0 || resending}
                     onClick={() => handleResend(mode === 'verify_email' ? 'verify_email' : 'password_reset')}
-                    className="text-xs font-medium text-emerald-600 hover:text-emerald-700 disabled:text-slate-400 cursor-pointer disabled:cursor-not-allowed"
+                    className="text-xs font-medium text-[#0F766E] hover:text-teal-800 disabled:text-slate-400 cursor-pointer disabled:cursor-not-allowed"
                   >
                     {resending ? 'Sending...' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend'}
                   </button>
@@ -403,9 +403,9 @@ export default function AuthPage({ onAuthSuccess }) {
                           className={`h-1 rounded-full transition-colors ${
                             passwordValidCount >= bar
                               ? passwordValidCount === 4
-                                ? 'bg-emerald-500'
+                                ? 'bg-[#0F766E]'
                                 : 'bg-amber-400'
-                              : 'bg-slate-200'
+                              : 'bg-[#D5E9E6]'
                           }`}
                         />
                       ))}
@@ -444,7 +444,7 @@ export default function AuthPage({ onAuthSuccess }) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] disabled:opacity-60 text-white text-[13px] font-semibold rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer"
+              className="w-full py-2.5 px-4 bg-[#0F766E] hover:bg-teal-800 active:scale-[0.99] disabled:opacity-60 text-white text-[13px] font-semibold rounded-xl shadow-xs shadow-teal-900/15 flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
               {loading && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
               <span>

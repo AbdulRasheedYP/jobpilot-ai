@@ -47,35 +47,38 @@ export default function AuthShowcasePanel() {
   }, []);
 
   return (
-    <div className="order-2 lg:order-1 lg:col-span-5 bg-slate-950 text-white px-6 py-8 sm:px-12 sm:py-12 lg:px-14 lg:py-14 flex flex-col justify-between relative overflow-hidden">
-      <div className="absolute -top-32 -right-32 w-80 h-80 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-teal-500/10 blur-3xl pointer-events-none" />
+    <div
+      className="order-2 lg:order-1 lg:col-span-5 px-6 py-8 sm:px-12 sm:py-12 lg:px-14 lg:py-14 flex flex-col justify-between relative overflow-hidden border-t lg:border-t-0 lg:border-r border-[#D5E9E6] text-[#134E4A]"
+      style={{ background: 'linear-gradient(155deg, #E3F2F0 0%, #EEF7F6 55%, #F6FBFA 100%)' }}
+    >
+      <div className="absolute -top-28 -right-28 w-80 h-80 rounded-full bg-teal-500/15 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-teal-600/10 blur-3xl pointer-events-none" />
 
       <div className="relative z-10 max-w-md space-y-6 sm:space-y-10">
-        {/* Brand (Desktop — mobile brand badge sits above form) */}
+        {/* Brand (Desktop — mobile brand sits cleanly above form) */}
         <div className="hidden lg:flex items-center gap-3">
-          <div className="bg-emerald-500 text-white p-2.5 rounded-xl shadow-lg shadow-emerald-500/25">
+          <div className="bg-[#0F766E] text-white p-2.5 rounded-xl shadow-md shadow-teal-900/15">
             <Bot className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-xl font-extrabold tracking-tight text-white">JobPilot AI</h1>
-            <p className="text-[11px] text-emerald-400 font-semibold tracking-wide uppercase">
+            <h1 className="text-xl font-extrabold tracking-tight text-[#134E4A]">JobPilot AI</h1>
+            <p className="text-[11px] text-[#0F766E] font-semibold tracking-wide uppercase">
               Worldwide Job Search SaaS
             </p>
           </div>
         </div>
 
-        {/* Simple Headline */}
+        {/* Clean Headline */}
         <div className="space-y-2.5">
-          <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight text-white">
+          <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight text-[#134E4A]">
             Find &amp; apply to verified jobs worldwide.
           </h2>
-          <p className="text-sm text-slate-400 leading-relaxed">
+          <p className="text-sm text-[#134E4A]/70 leading-relaxed">
             Four simple steps from uploading your CV to landing real employer interviews.
           </p>
         </div>
 
-        {/* Clean Animated Vertical User Flow */}
+        {/* Frosted Animated Vertical User Flow */}
         <div className="relative space-y-2">
           {USER_FLOW.map((item, idx) => {
             const Icon = item.icon;
@@ -85,11 +88,10 @@ export default function AuthShowcasePanel() {
 
             return (
               <div key={item.step} className="relative flex items-start gap-4">
-                {/* Connecting vertical line */}
                 {!isLast && (
-                  <div className="absolute left-5 top-10 bottom-[-8px] w-px bg-slate-800 overflow-hidden">
+                  <div className="absolute left-5 top-10 bottom-[-8px] w-px bg-[#CBE3DF] overflow-hidden">
                     <div
-                      className={`w-full transition-all duration-700 bg-emerald-500 ${
+                      className={`w-full transition-all duration-700 bg-[#0F766E] ${
                         isDone ? 'h-full' : isActive ? 'h-1/2' : 'h-0'
                       }`}
                     />
@@ -101,17 +103,17 @@ export default function AuthShowcasePanel() {
                   onClick={() => setActiveIndex(idx)}
                   className={`w-full flex items-center gap-4 p-3 rounded-2xl border text-left transition-all duration-500 cursor-pointer ${
                     isActive
-                      ? 'bg-slate-900/90 border-emerald-500/40 shadow-lg shadow-emerald-950/30 translate-x-1'
-                      : 'bg-transparent border-transparent hover:bg-slate-900/40'
+                      ? 'bg-white/90 border-[#B7DCD6] shadow-sm shadow-teal-950/5 translate-x-1'
+                      : 'bg-transparent border-transparent hover:bg-white/50'
                   }`}
                 >
                   <div
                     className={`relative z-10 w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border transition-all duration-500 ${
                       isActive
-                        ? 'bg-emerald-500 text-white border-emerald-400 shadow-md shadow-emerald-500/30 scale-105'
+                        ? 'bg-[#0F766E] text-white border-[#0F766E] shadow-sm shadow-teal-900/15 scale-105'
                         : isDone
-                        ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                        : 'bg-slate-900 text-slate-400 border-slate-800'
+                        ? 'bg-[#E8F5F3] text-[#0F766E] border-[#B7DCD6]'
+                        : 'bg-white/80 text-[#134E4A]/60 border-[#D5E9E6]'
                     }`}
                   >
                     {isDone ? <Check className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
@@ -121,14 +123,14 @@ export default function AuthShowcasePanel() {
                     <div className="flex items-center gap-2">
                       <span
                         className={`text-[10px] font-mono font-bold transition-colors ${
-                          isActive ? 'text-emerald-400' : 'text-slate-500'
+                          isActive ? 'text-[#0F766E]' : 'text-[#134E4A]/45'
                         }`}
                       >
                         {item.step}
                       </span>
                       <p
                         className={`text-sm font-bold transition-colors ${
-                          isActive ? 'text-white' : 'text-slate-300'
+                          isActive ? 'text-[#134E4A]' : 'text-[#134E4A]/80'
                         }`}
                       >
                         {item.title}
@@ -136,7 +138,7 @@ export default function AuthShowcasePanel() {
                     </div>
                     <p
                       className={`text-xs mt-0.5 transition-colors ${
-                        isActive ? 'text-slate-300' : 'text-slate-500'
+                        isActive ? 'text-[#134E4A]/80' : 'text-[#134E4A]/55'
                       }`}
                     >
                       {item.desc}
@@ -150,8 +152,8 @@ export default function AuthShowcasePanel() {
       </div>
 
       {/* Footer */}
-      <div className="relative z-10 mt-10 pt-5 border-t border-slate-800/80 flex items-center gap-2.5 text-xs text-slate-400">
-        <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+      <div className="relative z-10 mt-10 pt-5 border-t border-[#D5E9E6] flex items-center gap-2.5 text-xs text-[#134E4A]/70">
+        <ShieldCheck className="w-4 h-4 text-[#0F766E] shrink-0" />
         <span>Email OTP · Google Sign-In · Encrypted JWT</span>
       </div>
     </div>
