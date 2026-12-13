@@ -122,7 +122,7 @@ export default function App() {
             setNewEdu={ws.setNewEdu}
             user={ws.user}
             handleChangePassword={ws.handleChangePassword}
-            onEmailVerified={ws.fetchUser}
+            onEmailVerified={ws.fetchCurrentUser}
             showToast={showToast}
           />
         )}
