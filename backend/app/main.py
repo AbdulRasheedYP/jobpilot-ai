@@ -1,8 +1,15 @@
+import time
+import uuid
+import logging
 from typing import Optional
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response, status
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 from backend.app.core.config import settings
+
+logger = logging.getLogger("jobpilot.api")
 
 
 @asynccontextmanager
@@ -102,25 +109,49 @@ def is_trusted_origin(origin: Optional[str], request_host: Optional[str] = None)
 
 @app.middleware("http")
 async def security_and_csrf_headers_middleware(request: Request, call_next):
+    request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())[:8]
+    request.state.request_id = request_id
+    start_time = time.perf_counter()
+
     # CSRF Origin validation for state-changing HTTP methods from browsers
     if request.method in ["POST", "PUT", "DELETE", "PATCH"]:
         origin = request.headers.get("origin")
         host = request.headers.get("host")
         if origin and not is_trusted_origin(origin, host):
-            from fastapi.responses import JSONResponse
             return JSONResponse(
                 status_code=status.HTTP_403_FORBIDDEN,
-                content={"detail": "CSRF verification failed: Untrusted Origin"},
+                content={"detail": "CSRF verification failed: Untrusted Origin", "request_id": request_id},
             )
 
     response: Response = await call_next(request)
-    # Standard Defense-in-Depth Security Headers
+    elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
+
+    # Standard Defense-in-Depth Security & SaaS Observability Headers
+    response.headers["X-Request-ID"] = request_id
+    response.headers["X-Process-Time-Ms"] = str(elapsed_ms)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
     response.headers["X-XSS-Protection"] = "1; mode=block"
     return response
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """Structured fallback JSON error preventing internal trace leaks in production."""
+    request_id = getattr(request.state, "request_id", str(uuid.uuid4())[:8])
+    logger.exception("Unhandled error [request_id=%s path=%s]: %s", request_id, request.url.path, exc)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={
+            "error": {
+                "code": "INTERNAL_ERROR",
+                "message": "An unexpected server error occurred. Please retry.",
+                "request_id": request_id,
+            }
+        },
+    )
 
 # Configure CORS
 app.add_middleware(
@@ -144,10 +175,22 @@ app.include_router(mock_portal_router)
 async def health_check():
     """
     System Health & Readiness endpoint.
-    Verifies API availability and core system settings.
+    Verifies API availability, database connectivity, and LLM configuration.
     """
+    db_status = "connected"
+    try:
+        from backend.app.core.database import SessionLocal
+        db = SessionLocal()
+        try:
+            db.execute(text("SELECT 1"))
+        finally:
+            db.close()
+    except Exception:
+        db_status = "degraded"
+
     return {
         "status": "healthy",
+        "database": db_status,
         "app_name": settings.APP_NAME,
         "environment": settings.APP_ENV,
         "llm_provider": settings.LLM_PROVIDER,

@@ -172,16 +172,17 @@ jobpilot-ai/
 ├── frontend/
 │   └── src/
 │       ├── api/client.js          # Axios HTTP + JWT interceptor client
+│       ├── hooks/                 # useJobPilotWorkspace.js, useToast.js
 │       ├── components/
 │       │   ├── agent/             # AgentSettingsTab (API-aligned search filters)
 │       │   ├── applications/      # ApplicationsTab tracker
 │       │   ├── auth/              # AuthPage login & registration
+│       │   ├── dashboard/         # DashboardTab (KPIs & guided SaaS flow)
 │       │   ├── jobs/              # JobsTab (validated listings + step audit badges)
 │       │   ├── layout/            # Navbar sidebar, ErrorBoundary, Toast
 │       │   ├── modals/            # ApplicationDetailModal
-│       │   ├── overview/          # OverviewTab (Dashboard KPIs & quick launch)
 │       │   └── profile/           # ProfileTab (CV upload & fact confirmation)
-│       └── App.jsx                # Root SaaS shell & state coordination
+│       └── App.jsx                # Clean SaaS layout & route shell
 ├── docs/                          # Authoritative specifications (MVP, ARCHITECTURE, DECISION_ENGINE, DATABASE, API_SPECIFICATION)
 ├── render.yaml                    # Render Blueprint for backend deployment
 ├── vercel.json                    # Vercel rewrite & build config for frontend

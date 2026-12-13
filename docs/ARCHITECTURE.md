@@ -92,16 +92,17 @@ jobpilot-ai/
     ├── vite.config.js
     └── src/
         ├── main.jsx
-        ├── App.jsx
+        ├── App.jsx                 # Clean SaaS shell
         ├── api/client.js           # Axios client with Bearer JWT interceptor
+        ├── hooks/                  # useJobPilotWorkspace.js, useToast.js
         └── components/
             ├── agent/AgentSettingsTab.jsx
             ├── applications/ApplicationsTab.jsx
             ├── auth/AuthPage.jsx
+            ├── dashboard/DashboardTab.jsx
             ├── jobs/JobsTab.jsx
             ├── layout/             # Navbar.jsx (responsive sidebar), ErrorBoundary.jsx, Toast.jsx
             ├── modals/ApplicationDetailModal.jsx
-            ├── overview/OverviewTab.jsx
             └── profile/ProfileTab.jsx
 ```
 

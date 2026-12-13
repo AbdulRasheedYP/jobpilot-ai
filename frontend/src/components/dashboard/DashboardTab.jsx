@@ -12,7 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 
-export default function OverviewTab({
+export default function DashboardTab({
   kpis,
   jobs,
   setActiveTab,
@@ -38,7 +38,7 @@ export default function OverviewTab({
       return {
         step: 2,
         title: 'Step 2: Configure Search & Validation Filters',
-        description: 'Choose your target job roles, locations, work modes (Remote/Hybrid/Onsite), and minimum match threshold.',
+        description: 'Choose your target job roles, locations, work mode (All, Remote Only, or On-site), experience level, and minimum match threshold.',
         cta: 'Set Search Criteria',
         tab: 'agent',
         icon: Sliders,
