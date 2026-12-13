@@ -836,7 +836,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800 font-sans">
+    <>
       <Toast toast={toast} />
 
       <Navbar
@@ -846,9 +846,11 @@ export default function App() {
         user={user}
         onLogout={handleLogout}
         stepStatus={stepStatus}
-      />
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full flex flex-col gap-8">
+        counts={{
+          jobsCount: jobs.length,
+          appsCount: applications.length,
+        }}
+      >
         {activeTab === 'overview' && (
           <OverviewTab
             kpis={kpis}
@@ -937,7 +939,7 @@ export default function App() {
             handleToggleWorkMode={handleToggleWorkMode}
           />
         )}
-      </main>
+      </Navbar>
 
       <ApplicationDetailModal
         viewingApp={viewingApp}
@@ -950,6 +952,6 @@ export default function App() {
         copied={copied}
         handleSubmitApplication={handleSubmitApplication}
       />
-    </div>
+    </>
   );
 }
