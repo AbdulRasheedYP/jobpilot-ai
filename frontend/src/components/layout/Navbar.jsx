@@ -257,44 +257,9 @@ export default function Navbar({
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 pb-24 sm:py-6 md:pb-8 flex flex-col gap-5 sm:gap-6">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 flex flex-col gap-5 sm:gap-6">
           {children}
         </main>
-
-        {/* Native Mobile Bottom Navigation Bar */}
-        <nav
-          aria-label="Mobile Navigation"
-          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#D5E9E6] px-1 py-1.5 grid grid-cols-6 gap-0.5 shadow-[0_-4px_20px_rgba(15,118,110,0.06)]"
-        >
-          {MENU_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            const count = item.countKey ? counts[item.countKey] : null;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelectTab(item.id)}
-                className={`relative flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold transition-colors cursor-pointer ${
-                  active ? 'text-[#0F766E] bg-[#E8F5F3] font-bold' : 'text-slate-500 hover:text-[#134E4A]'
-                }`}
-              >
-                <div className="relative">
-                  <Icon className={`w-4 h-4 ${active ? 'text-[#0F766E]' : 'text-slate-400'}`} />
-                  {item.runItem && isRunning && (
-                    <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-[#0F766E] animate-ping" />
-                  )}
-                  {!item.runItem && count > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[14px] h-[14px] px-1 rounded-full bg-[#0F766E] text-white text-[9px] font-bold flex items-center justify-center">
-                      {count > 99 ? '99+' : count}
-                    </span>
-                  )}
-                </div>
-                <span className="mt-0.5 truncate max-w-full px-0.5">{item.shortLabel}</span>
-              </button>
-            );
-          })}
-        </nav>
       </div>
     </div>
   );

@@ -1,11 +1,11 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import Navbar from '../components/layout/Navbar';
 import ApplicationsTab from '../components/applications/ApplicationsTab';
 
 describe('Mobile Navigation & Responsive Applications', () => {
-  it('renders mobile bottom navigation bar and switches tabs cleanly', () => {
+  it('opens mobile left drawer menu and switches tabs cleanly without bottom bar', () => {
     const setActiveTab = vi.fn();
     render(
       <Navbar
@@ -21,10 +21,11 @@ describe('Mobile Navigation & Responsive Applications', () => {
       </Navbar>
     );
 
-    const mobileNav = screen.getByRole('navigation', { name: 'Mobile Navigation' });
-    expect(mobileNav).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Mobile Navigation' })).not.toBeInTheDocument();
 
-    fireEvent.click(within(mobileNav).getByRole('button', { name: /Jobs/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    const drawerJobButtons = screen.getAllByRole('button', { name: /4\. Validated Jobs/i });
+    fireEvent.click(drawerJobButtons[drawerJobButtons.length - 1]);
     expect(setActiveTab).toHaveBeenCalledWith('jobs');
   });
 
