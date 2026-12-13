@@ -163,6 +163,9 @@ export default function AuthPage({ onAuthSuccess }) {
       }
 
       if (mode === 'register') {
+        if (password !== confirmPassword) {
+          throw new Error('Passwords do not match.');
+        }
         const resData = await registerUser(fullName, email, password);
         if (resData?.requires_verification || !resData?.access_token) {
           setCooldown(authConfig.otp_resend_cooldown_seconds || 60);
@@ -406,7 +409,7 @@ export default function AuthPage({ onAuthSuccess }) {
               </div>
             )}
 
-            {mode === 'reset' && (
+            {(mode === 'register' || mode === 'reset') && (
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1.5">
                   Confirm password
@@ -417,8 +420,15 @@ export default function AuthPage({ onAuthSuccess }) {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className={inputCls}
+                  className={`${inputCls} ${
+                    confirmPassword && password !== confirmPassword
+                      ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-500'
+                      : ''
+                  }`}
                 />
+                {confirmPassword && password !== confirmPassword && (
+                  <p className="text-[11px] text-rose-600 mt-1">Passwords do not match</p>
+                )}
               </div>
             )}
 
