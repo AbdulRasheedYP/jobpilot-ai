@@ -37,10 +37,13 @@ async def lifespan(app: FastAPI):
         from backend.app.services.lookup_service import seed_master_lookups_if_empty
 
         seed_default_sources_if_empty(db)
-        mock_src = db.query(JobSource).filter(JobSource.code == "mock_portal").first()
-        if mock_src and mock_src.is_enabled:
-            mock_src.is_enabled = False
-            mock_src.permits_auto_apply = False
+        # Keep only the 3 clean feeds active by default (jsearch, adzuna, remotive)
+        disabled_codes = ["mock_portal", "serpapi", "remoteok", "arbeitnow", "live_aggregator"]
+        noisy_sources = db.query(JobSource).filter(JobSource.code.in_(disabled_codes)).all()
+        for src in noisy_sources:
+            if src.is_enabled or src.permits_auto_apply:
+                src.is_enabled = False
+                src.permits_auto_apply = False
 
         seed_master_lookups_if_empty(db)
         db.commit()
