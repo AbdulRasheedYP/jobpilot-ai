@@ -17,9 +17,9 @@ import {
 const MENU_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'profile', label: '1. CV & Profile', icon: UserCheck, stepKey: 'hasProfile' },
-  { id: 'agent', label: '2. Search & Validation', icon: Sliders, stepKey: 'hasSearch' },
+  { id: 'agent', label: '2. Search & Rules', icon: Sliders, stepKey: 'hasSearch' },
   { id: 'jobs', label: '3. Validated Jobs', icon: Briefcase, countKey: 'jobsCount' },
-  { id: 'applications', label: '4. Applications Tracker', icon: CheckCircle2, countKey: 'appsCount' },
+  { id: 'applications', label: '4. Applications', icon: CheckCircle2, countKey: 'appsCount' },
 ];
 
 export default function Navbar({
@@ -34,12 +34,12 @@ export default function Navbar({
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const steps = [
-    { id: 'cv', label: 'CV Uploaded', done: Boolean(stepStatus.hasCv), tab: 'profile' },
-    { id: 'profile', label: 'Profile Confirmed', done: Boolean(stepStatus.hasProfile), tab: 'profile' },
-    { id: 'search', label: 'Search Criteria Set', done: Boolean(stepStatus.hasSearch), tab: 'agent' },
-    { id: 'jobs', label: 'Validated Jobs Ready', done: Boolean(stepStatus.hasJobs), tab: 'jobs' },
-  ];
+  const completedSteps = [
+    Boolean(stepStatus.hasCv),
+    Boolean(stepStatus.hasProfile),
+    Boolean(stepStatus.hasSearch),
+    Boolean(stepStatus.hasJobs),
+  ].filter(Boolean).length;
 
   const handleSelectTab = (tabId) => {
     setActiveTab(tabId);
@@ -51,11 +51,10 @@ export default function Navbar({
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full justify-between bg-white border-r border-slate-200 w-64">
-      {/* Top Brand + Menu */}
       <div className="p-4 space-y-6 overflow-y-auto">
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2.5">
-            <div className="bg-emerald-600 text-white p-2 rounded-xl shadow-md">
+            <div className="bg-emerald-600 text-white p-2 rounded-xl shadow-md shadow-emerald-600/20">
               <Bot className="w-5 h-5" />
             </div>
             <div>
@@ -77,10 +76,23 @@ export default function Navbar({
           </button>
         </div>
 
-        {/* Vertical Navigation Menu */}
+        {/* Compact Progress Indicator */}
+        <div className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-slate-600">Setup Progress</span>
+            <span className="font-bold text-emerald-700">{completedSteps}/4</span>
+          </div>
+          <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-emerald-600 rounded-full transition-all duration-300"
+              style={{ width: `${(completedSteps / 4) * 100}%` }}
+            />
+          </div>
+        </div>
+
         <nav className="space-y-1">
           <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Workspace Menu
+            Workflow
           </p>
           {MENU_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -125,37 +137,8 @@ export default function Navbar({
             );
           })}
         </nav>
-
-        {/* Step-by-Step Checklist */}
-        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            Validation Flow
-          </p>
-          <div className="space-y-1.5">
-            {steps.map((s, idx) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => handleSelectTab(s.tab)}
-                className="w-full flex items-center gap-2 text-left text-[11px] py-1 px-1.5 rounded-lg hover:bg-white transition-colors cursor-pointer"
-              >
-                <span
-                  className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${
-                    s.done ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'
-                  }`}
-                >
-                  {s.done ? <Check className="w-2.5 h-2.5" /> : idx + 1}
-                </span>
-                <span className={s.done ? 'text-slate-800 font-semibold' : 'text-slate-500'}>
-                  {s.label}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
 
-      {/* Bottom User Card & Sign Out */}
       {user && (
         <div className="p-4 border-t border-slate-200 bg-slate-50/70 space-y-2.5">
           <div className="flex items-center gap-2.5">
@@ -182,12 +165,10 @@ export default function Navbar({
 
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-800 font-sans">
-      {/* Desktop Sticky Left Sidebar */}
       <aside className="hidden md:block sticky top-0 h-screen shrink-0 z-30">
         <SidebarContent />
       </aside>
 
-      {/* Mobile Drawer Overlay */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex">
           <div
@@ -200,10 +181,8 @@ export default function Navbar({
         </div>
       )}
 
-      {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Compact Top Bar */}
-        <header className="bg-white border-b border-slate-200 sticky top-0 z-20 h-14 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+        <header className="bg-white/95 backdrop-blur-xs border-b border-slate-200 sticky top-0 z-20 h-14 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -227,12 +206,11 @@ export default function Navbar({
             )}
             <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full font-semibold">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span className="hidden sm:inline">Zero Fake Data Guard</span>
+              <span className="hidden sm:inline">Verified Real Feeds</span>
             </div>
           </div>
         </header>
 
-        {/* Page Content */}
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
           {children}
         </main>

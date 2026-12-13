@@ -1,5 +1,5 @@
 import React from 'react';
-import { ExternalLink, Eye, Trash2 } from 'lucide-react';
+import { ExternalLink, Eye, Trash2, Globe, CheckCircle2 } from 'lucide-react';
 
 export default function ApplicationsTab({
   applications,
@@ -9,15 +9,29 @@ export default function ApplicationsTab({
   handleDeleteApplication,
   setActiveTab,
 }) {
+  const confirmedCount = applications.filter((a) => a.status === 'APPLIED_CONFIRMED').length;
+
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-      <div className="flex items-center justify-between mb-6">
+    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-900">Step 4: Applications Tracker</h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 mt-0.5">
             Track every company link you applied to, along with your CV snapshot and verification status.
           </p>
         </div>
+
+        {applications.length > 0 && (
+          <div className="flex items-center gap-2 text-xs">
+            <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-semibold">
+              Total: {applications.length}
+            </span>
+            <span className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold flex items-center gap-1">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Confirmed: {confirmedCount}</span>
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="overflow-x-auto">
@@ -46,10 +60,11 @@ export default function ApplicationsTab({
                 return (
                   <tr key={app.id} className="hover:bg-slate-50/60 transition-colors">
                     <td className="py-4 px-4 font-bold text-slate-900">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span>{jobTitle}</span>
-                        <span className="text-[10px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200">
-                          🌐 {sourceName}
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200">
+                          <Globe className="w-2.5 h-2.5 text-emerald-600" />
+                          <span>{sourceName}</span>
                         </span>
                       </div>
                       <div className="text-[11px] text-slate-500 font-normal flex items-center gap-2 mt-0.5">
@@ -68,7 +83,7 @@ export default function ApplicationsTab({
                             : 'bg-amber-100 text-amber-800'
                         }`}
                       >
-                        {app.status.replace('_', ' ')}
+                        {String(app.status || '').replaceAll('_', ' ')}
                       </span>
                     </td>
                     <td className="py-4 px-4 font-mono text-[11px] text-slate-700">
@@ -83,7 +98,6 @@ export default function ApplicationsTab({
                     </td>
                     <td className="py-4 px-4 text-right">
                       <div className="flex items-center justify-end space-x-2">
-                        {/* Open Employer Portal Link */}
                         {(app.job?.application_url || app.job?.canonical_url) && (
                           <a
                             href={app.job.application_url || app.job.canonical_url}
@@ -97,7 +111,6 @@ export default function ApplicationsTab({
                           </a>
                         )}
 
-                        {/* View Application & Uploaded CV Button */}
                         <button
                           onClick={() => {
                             setViewingApp(app);
@@ -109,7 +122,6 @@ export default function ApplicationsTab({
                           <span>View</span>
                         </button>
 
-                        {/* Delete / Un-track application */}
                         <button
                           onClick={() => handleDeleteApplication(app.id, app.job_id)}
                           className="p-1.5 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-colors cursor-pointer"
@@ -124,13 +136,13 @@ export default function ApplicationsTab({
               })
             ) : (
               <tr>
-                <td colSpan={5} className="py-10 text-center text-slate-500 space-y-3">
+                <td colSpan={5} className="py-12 text-center text-slate-500 space-y-3">
                   <p>No applications tracked yet. Open Validated Jobs, apply on the official company link, and click &quot;I Applied (Track)&quot;.</p>
                   {setActiveTab && (
                     <button
                       type="button"
                       onClick={() => setActiveTab('jobs')}
-                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-lg cursor-pointer transition-colors"
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl cursor-pointer transition-colors shadow-sm"
                     >
                       Go to Step 3: Validated Jobs
                     </button>
