@@ -49,7 +49,8 @@ class JSearchAdapter(JobSourceAdapter):
     across India and global markets with verified employer apply URLs.
     """
 
-    BASE_URL = "https://jsearch.p.rapidapi.com/search"
+    BASE_URL = "https://jsearch.p.rapidapi.com/search-v2"
+    LEGACY_URL = "https://jsearch.p.rapidapi.com/search"
 
     def __init__(self, config: Optional[Dict[str, Any]] = None):
         cfg = config or {}
@@ -96,14 +97,24 @@ class JSearchAdapter(JobSourceAdapter):
 
         jobs: List[JobPayload] = []
         try:
-            async with httpx.AsyncClient(timeout=20.0) as client:
+            async with httpx.AsyncClient(timeout=30.0) as client:
                 response = await client.get(self.BASE_URL, params=params, headers=headers)
+                if response.status_code == 404:
+                    response = await client.get(self.LEGACY_URL, params=params, headers=headers)
                 if response.status_code != 200:
                     logger.warning(f"JSearch API returned HTTP {response.status_code}: {response.text[:200]}")
                     return []
 
                 data = response.json()
-                for item in data.get("data", []) or []:
+                raw_data = data.get("data")
+                if isinstance(raw_data, dict):
+                    items_list = raw_data.get("jobs") or []
+                elif isinstance(raw_data, list):
+                    items_list = raw_data
+                else:
+                    items_list = []
+
+                for item in items_list:
                     title = str(item.get("job_title") or "").strip()
                     job_url = str(item.get("job_apply_link") or "").strip()
                     if not title or not is_valid_external_job_url(job_url):
@@ -113,7 +124,10 @@ class JSearchAdapter(JobSourceAdapter):
                     state = item.get("job_state") or ""
                     country = item.get("job_country") or ""
                     loc_parts = [p for p in (city, state, country) if p]
-                    job_location = ", ".join(loc_parts) if loc_parts else (loc_clean or "Remote")
+                    job_location = (
+                        str(item.get("job_location") or "").strip()
+                        or (", ".join(loc_parts) if loc_parts else (loc_clean or "Remote"))
+                    )
                     is_remote = bool(item.get("job_is_remote", False))
 
                     posted_at = parse_posted_at(item.get("job_posted_at_datetime_utc"))
@@ -124,17 +138,21 @@ class JSearchAdapter(JobSourceAdapter):
                     if not isinstance(skills, list):
                         skills = []
 
+                    emp_type = item.get("job_employment_type")
+                    if not emp_type and isinstance(item.get("job_employment_types"), list) and item["job_employment_types"]:
+                        emp_type = item["job_employment_types"][0]
+
                     jobs.append(
                         JobPayload(
                             external_id=str(item.get("job_id") or hash(job_url)),
                             title=title,
                             company_name=str(item.get("employer_name") or "Unknown Company").strip(),
                             description=str(item.get("job_description") or f"{title} listing").strip(),
-                            location="Remote" if (is_remote and not loc_parts) else job_location,
+                            location="Remote" if (is_remote and not loc_parts and not item.get("job_location")) else job_location,
                             is_remote=is_remote,
                             application_url=job_url,
                             canonical_url=normalize_url(job_url),
-                            employment_type=str(item.get("job_employment_type") or "Full-time"),
+                            employment_type=str(emp_type or "Full-time"),
                             salary_min=int(sal_min) if isinstance(sal_min, (int, float)) and sal_min > 0 else None,
                             salary_max=int(sal_max) if isinstance(sal_max, (int, float)) and sal_max > 0 else None,
                             currency=str(item.get("job_salary_currency") or "INR"),

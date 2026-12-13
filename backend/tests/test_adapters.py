@@ -172,3 +172,40 @@ async def test_serpapi_adapter_mocked():
         assert jobs[0].title == "Data Analyst"
         assert jobs[0].application_url == "https://infoparkanalytics.in/careers/data-analyst"
         assert jobs[0].posted_at is not None
+
+
+@pytest.mark.asyncio
+async def test_jsearch_adapter_v2_nested_jobs_payload():
+    from unittest.mock import MagicMock
+    adapter = get_source_adapter("jsearch", config={"api_key": "test-rapid-v2"})
+    mock_payload = {
+        "status": "OK",
+        "data": {
+            "jobs": [
+                {
+                    "job_id": "js-v2-101",
+                    "job_title": "Junior Python Developer",
+                    "employer_name": "PriceSenz",
+                    "job_description": "Python FastAPI developer in Kochi.",
+                    "job_apply_link": "https://in.linkedin.com/jobs/view/junior-python-developer-1",
+                    "job_location": "Kochi, Keralam, India",
+                    "job_is_remote": False,
+                    "job_employment_types": ["FULLTIME"],
+                    "job_posted_at_datetime_utc": "2026-12-12T10:00:00Z",
+                }
+            ],
+            "cursor": "abc123",
+        },
+    }
+    with patch("httpx.AsyncClient.get", new_callable=AsyncMock) as mock_get:
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = mock_payload
+        mock_get.return_value = resp
+
+        jobs = await adapter.fetch_jobs(search_term="Python Developer", location="Kochi", posted_within_days=7)
+        assert len(jobs) == 1
+        assert jobs[0].title == "Junior Python Developer"
+        assert jobs[0].company_name == "PriceSenz"
+        assert jobs[0].location == "Kochi, Keralam, India"
+        assert jobs[0].employment_type == "FULLTIME"
