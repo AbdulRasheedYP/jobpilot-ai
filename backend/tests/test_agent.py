@@ -128,20 +128,21 @@ def test_build_targeted_api_queries_uses_cv_skills_and_experience():
     from backend.app.services.agent_service import build_targeted_api_queries
 
     queries = build_targeted_api_queries(
-        target_roles=["Backend Developer", "Python Developer"],
+        target_roles=["Backend Developer (L3)", "Python Developer"],
         cv_skills=["FastAPI", "PostgreSQL"],
         experience_levels=["fresher", "junior"],
     )
+    assert "Backend Developer" in queries
+    assert "Python Developer" in queries
     assert "Junior Backend Developer FastAPI" in queries
     assert "Backend Developer FastAPI" in queries
-    assert "Junior Python Developer FastAPI" in queries
-    assert "Python Developer FastAPI" in queries
 
     senior_queries = build_targeted_api_queries(
         target_roles=["Backend Developer"],
         cv_skills=["Python"],
         experience_levels=["senior"],
     )
+    assert "Backend Developer" in senior_queries
     assert "Backend Developer Python" in senior_queries
     assert all("junior" not in q.lower() for q in senior_queries)
 
@@ -308,7 +309,7 @@ def test_plan_discovery_execution_budgets_waves_and_skips_unconfigured(db_sessio
         )
 
     assert plan["source_codes"] == ["remotive", "remoteok"]
-    assert plan["max_api_calls"] == 4  # 2 remote sources x 2 top queries x 1 call
+    assert plan["max_api_calls"] == 6  # 2 remote sources x 3 top queries x 1 call
     assert plan["max_qualified_limit"] == 20
 
 

@@ -61,7 +61,14 @@ def _location_matches(candidate_locs: List[str], job_loc_lower: str) -> bool:
 
 
 def _word_in_text(word: str, text: str) -> bool:
-    return bool(re.search(r"\b" + re.escape(word) + r"\b", text))
+    if re.search(r"\b" + re.escape(word) + r"\b", text):
+        return True
+    # Match compound tech terms written with or without spaces (e.g. "UiPath" <-> "Ui Path")
+    if len(word) >= 5 and " " not in word:
+        compact_text = re.sub(r"\s+", "", text)
+        if word in compact_text:
+            return True
+    return False
 
 
 def _estimate_candidate_experience_years(user: UserProfile) -> float:

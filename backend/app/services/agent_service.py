@@ -69,16 +69,31 @@ def build_targeted_api_queries(
     max_queries: int = 6,
 ) -> List[str]:
     """
-    Build precision search queries BEFORE calling external job APIs.
-    Prioritizes CV skill + experience-level enriched queries FIRST so APIs return
-    candidate-matched listings directly instead of broad generic dumps.
+    Build dynamic, domain-agnostic search queries from the user's own target roles,
+    verified CV skills, and experience levels (no hardcoded domain wordlists).
     """
-    clean_roles = [r.strip() for r in (target_roles or []) if r and r.strip()]
-    clean_skills = [
-        str(s).strip()
-        for s in (cv_skills or [])
-        if isinstance(s, str) and len(s.strip()) >= 2
-    ]
+    import re
+
+    clean_roles: List[str] = []
+    for raw_r in (target_roles or []):
+        if not raw_r or not raw_r.strip():
+            continue
+        stripped = " ".join(re.sub(r"\([^)]*\)", "", raw_r).split())
+        if stripped:
+            clean_roles.append(stripped)
+
+    clean_skills: List[str] = []
+    for raw_s in (cv_skills or []):
+        if not isinstance(raw_s, str):
+            continue
+        s = raw_s.strip()
+        if len(s) < 2:
+            continue
+        # Prefer concise single technical token prefixes (e.g. "UiPath Studio" -> "UiPath")
+        first_tok = s.split()[0] if len(s.split()) > 1 else s
+        if len(first_tok) >= 2 and first_tok not in clean_skills:
+            clean_skills.append(first_tok)
+
     levels = {str(lvl).strip().lower() for lvl in (experience_levels or []) if lvl}
     entry_only = bool(levels) and levels.issubset({"fresher", "intern", "trainee", "junior"}) and not (levels & {"mid", "senior", "lead"})
 
@@ -92,30 +107,25 @@ def build_targeted_api_queries(
             seen.add(key)
             queries.append(norm)
 
+    # 1. Always search core clean role names across user's selected roles first (high recall on Indian portals)
+    for role in clean_roles[:3]:
+        _add_query(role)
+
+    # 2. Enrich top roles with verified concise CV skill / seniority prefix as precision follow-ups
     top_skill = clean_skills[0] if clean_skills else None
-    secondary_skill = clean_skills[1] if len(clean_skills) > 1 else None
     entry_prefix = "Fresher" if levels == {"fresher"} else "Junior"
 
-    for role in clean_roles[:4]:
+    for role in clean_roles[:2]:
         role_lower = role.lower()
         role_tokens = set(role_lower.replace("/", " ").split())
         has_seniority = bool(role_tokens & SENIORITY_WORDS)
 
-        # 1. Skill + Entry-Level precision query FIRST when candidate has verified CV skills
         if top_skill and top_skill.lower() not in role_lower:
             if entry_only and not has_seniority:
                 _add_query(f"{entry_prefix} {role} {top_skill}")
             _add_query(f"{role} {top_skill}")
         elif entry_only and not has_seniority:
             _add_query(f"{entry_prefix} {role}")
-
-        # 2. Secondary CV skill query for niche role titles (e.g. Python Developer + FastAPI)
-        if secondary_skill and secondary_skill.lower() not in role_lower:
-            _add_query(f"{role} {secondary_skill}")
-
-        # 3. Raw target role included when no CV skills exist or as a final fallback
-        if not top_skill or len(queries) < max_queries:
-            _add_query(role)
 
     return queries[:max_queries]
 
@@ -167,7 +177,7 @@ def plan_discovery_execution(
     wave2_tasks: List[Tuple[JobSource, str, Optional[str]]] = []
     wave3_tasks: List[Tuple[JobSource, str, Optional[str]]] = []
 
-    top_queries = queries[:2]
+    top_queries = queries[:3]
     primary_loc = locations[0] if locations else None
 
     for src in eligible_sources:

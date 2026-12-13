@@ -140,8 +140,9 @@ async def test_jsearch_adapter_mocked():
         assert "Kochi" in jobs[0].location
         assert jobs[0].application_url == "https://careers.kochitech.in/jobs/python-dev"
         call_params = mock_get.call_args.kwargs["params"]
-        assert "no_experience" in call_params["job_requirements"]
-        assert "under_3_years_experience" in call_params["job_requirements"]
+        assert call_params["country"] == "in"
+        assert call_params["date_posted"] == "week"
+        assert "job_requirements" not in call_params
 
 
 @pytest.mark.asyncio

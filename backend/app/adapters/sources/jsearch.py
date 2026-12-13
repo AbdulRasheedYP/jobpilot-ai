@@ -86,9 +86,8 @@ class JSearchAdapter(JobSourceAdapter):
         }
         if remote_only or loc_clean.lower() == "remote":
             params["work_from_home"] = "true"
-        job_reqs = _map_jsearch_job_requirements(experience_levels)
-        if job_reqs:
-            params["job_requirements"] = job_reqs
+        # Note: Do not pass `job_requirements` to JSearch — most Indian job posts
+        # omit Google's structured tag, returning 0 results. Gate 2 checks seniority locally.
 
         headers = {
             "X-RapidAPI-Key": self.api_key,
