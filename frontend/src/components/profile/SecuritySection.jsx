@@ -3,13 +3,13 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  KeyRound,
   Lock,
   Mail,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
+import OtpBoxInput from '../auth/OtpBoxInput';
 import { resendEmailOTP, sendEmailOTP, verifyEmailOTP } from '../../api/client';
 
 export default function SecuritySection({ user, onChangePassword, onEmailVerified, showToast }) {
@@ -138,36 +138,26 @@ export default function SecuritySection({ user, onChangePassword, onEmailVerifie
                 <span>{sendingOtp ? 'Sending OTP...' : 'Send Verification OTP'}</span>
               </button>
             ) : (
-              <form onSubmit={handleVerifyOtp} className="flex flex-wrap items-center gap-2.5">
-                <div className="relative">
-                  <KeyRound className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    required
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="6-digit OTP"
-                    className="pl-8 pr-3 py-2 w-40 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold tracking-widest text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
+              <form onSubmit={handleVerifyOtp} className="space-y-3 max-w-xs">
+                <OtpBoxInput value={otpCode} onChange={setOtpCode} disabled={verifyingOtp} autoFocus />
+                <div className="flex items-center gap-3">
+                  <button
+                    type="submit"
+                    disabled={verifyingOtp || otpCode.length !== 6}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {verifyingOtp ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+                    <span>Verify Code</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cooldown > 0 || sendingOtp}
+                    onClick={() => handleSendVerificationOtp(true)}
+                    className="px-2 py-2 text-slate-600 hover:text-slate-900 disabled:text-slate-400 font-semibold cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend OTP'}
+                  </button>
                 </div>
-                <button
-                  type="submit"
-                  disabled={verifyingOtp || otpCode.length !== 6}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  {verifyingOtp ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
-                  <span>Verify Code</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={cooldown > 0 || sendingOtp}
-                  onClick={() => handleSendVerificationOtp(true)}
-                  className="px-3 py-2 text-slate-600 hover:text-slate-900 disabled:text-slate-400 font-semibold cursor-pointer disabled:cursor-not-allowed"
-                >
-                  {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend OTP'}
-                </button>
               </form>
             )}
           </div>

@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Bot,
-  ShieldCheck,
   CheckCircle2,
   ArrowRight,
   ArrowLeft,
@@ -12,8 +10,9 @@ import {
   Eye,
   EyeOff,
   RefreshCw,
-  KeyRound,
 } from 'lucide-react';
+import AuthShowcasePanel from './AuthShowcasePanel';
+import OtpBoxInput from './OtpBoxInput';
 import {
   fetchAuthConfig,
   loginUser,
@@ -55,7 +54,9 @@ export default function AuthPage({ onAuthSuccess }) {
         ...prev,
         ...cfg,
         google_client_id: cfg.google_client_id || import.meta.env.VITE_GOOGLE_CLIENT_ID || '',
-        google_enabled: Boolean(cfg.google_enabled && (cfg.google_client_id || import.meta.env.VITE_GOOGLE_CLIENT_ID)),
+        google_enabled: Boolean(
+          cfg.google_enabled && (cfg.google_client_id || import.meta.env.VITE_GOOGLE_CLIENT_ID)
+        ),
       }));
     });
     return () => {
@@ -186,6 +187,9 @@ export default function AuthPage({ onAuthSuccess }) {
       }
 
       if (mode === 'verify_email') {
+        if (otp.length !== 6) {
+          throw new Error('Please enter all 6 digits of your verification code.');
+        }
         await verifyEmailOTP(email, otp);
         onAuthSuccess();
         return;
@@ -203,6 +207,9 @@ export default function AuthPage({ onAuthSuccess }) {
       }
 
       if (mode === 'reset') {
+        if (otp.length !== 6) {
+          throw new Error('Please enter all 6 digits of your reset OTP.');
+        }
         if (password !== confirmPassword) {
           throw new Error('New password and confirmation do not match.');
         }
@@ -227,62 +234,26 @@ export default function AuthPage({ onAuthSuccess }) {
     digit: /[0-9]/.test(password),
   };
 
+  const inputBase =
+    'w-full pl-10 pr-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-[13px] font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white transition-all';
+
   return (
     <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-white animate-fadeIn">
-      {/* Left Full-Height Feature Panel */}
-      <div className="lg:col-span-5 bg-slate-900 text-white p-8 sm:p-12 lg:p-16 flex flex-col justify-between relative overflow-hidden">
-        <div className="absolute -top-32 -right-32 w-80 h-80 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-32 -left-24 w-72 h-72 rounded-full bg-emerald-600/10 blur-3xl pointer-events-none" />
+      {/* Animated Pipeline Flow Showcase (Left) */}
+      <AuthShowcasePanel />
 
-        <div className="relative z-10 max-w-md">
-          <div className="flex items-center space-x-3.5 mb-10">
-            <div className="bg-emerald-500 text-white p-3 rounded-2xl shadow-lg shadow-emerald-500/30">
-              <Bot className="w-7 h-7" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-tight">JobPilot AI</h1>
-              <p className="text-xs text-emerald-400 font-semibold">SaaS Job Validation Platform</p>
-            </div>
-          </div>
-
-          <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight mb-4">
-            Verified Real Jobs. Zero Fake Listings.
-          </h2>
-          <p className="text-sm text-slate-300 leading-relaxed mb-8">
-            Upload your CV, confirm extracted skills, configure your target rules, and get only real openings validated step-by-step with direct employer apply links.
-          </p>
-
-          <div className="space-y-4 text-sm">
-            {[
-              '1. Zero-Hallucination CV Fact Extraction',
-              '2. Budgeted Wave Queries & Search Rules',
-              '3. Live Agent Execution & In-Memory Gate',
-              '4. 3-Layer Scoring & Application Tracker',
-            ].map((item) => (
-              <div key={item} className="flex items-start gap-3 text-slate-200">
-                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-                <span>{item}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="relative z-10 mt-12 pt-6 border-t border-slate-800 flex items-center gap-2.5 text-xs text-slate-400">
-          <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>Isolated per-user workspace, OTP verification &amp; encrypted JWT auth</span>
-        </div>
-      </div>
-
-      {/* Right Full-Height Auth Form Area */}
-      <div className="lg:col-span-7 flex items-center justify-center p-6 sm:p-12 lg:p-16 bg-slate-50/40">
-        <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 p-7 sm:p-9 shadow-sm">
+      {/* Crisp Auth Card Area (Right) */}
+      <div className="lg:col-span-7 flex items-center justify-center p-5 sm:p-10 lg:p-14 bg-slate-50/60">
+        <div className="w-full max-w-[430px] bg-white rounded-2xl border border-slate-200/90 p-7 sm:p-8 shadow-sm animate-slideUpFade">
           {(mode === 'login' || mode === 'register') && (
-            <div className="flex bg-slate-100 p-1 rounded-xl mb-6">
+            <div className="grid grid-cols-2 bg-slate-100/90 p-1 rounded-xl mb-6 border border-slate-200/60">
               <button
                 type="button"
                 onClick={() => switchMode('login')}
-                className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                  mode === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                className={`py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  mode === 'login'
+                    ? 'bg-white text-slate-900 shadow-xs font-bold'
+                    : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
                 Sign In
@@ -290,8 +261,10 @@ export default function AuthPage({ onAuthSuccess }) {
               <button
                 type="button"
                 onClick={() => switchMode('register')}
-                className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                  mode === 'register' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                className={`py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  mode === 'register'
+                    ? 'bg-white text-slate-900 shadow-xs font-bold'
+                    : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
                 Create Account
@@ -303,57 +276,57 @@ export default function AuthPage({ onAuthSuccess }) {
             <button
               type="button"
               onClick={() => switchMode('login')}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 mb-5 cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 mb-5 transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back to Sign In</span>
             </button>
           )}
 
-          <div className="mb-6">
-            <h3 className="text-xl font-bold text-slate-900">
+          <div className="mb-5">
+            <h3 className="text-[22px] font-extrabold text-slate-900 tracking-tight">
               {mode === 'login' && 'Welcome back'}
               {mode === 'register' && 'Create your candidate account'}
               {mode === 'verify_email' && 'Verify your email'}
               {mode === 'forgot' && 'Reset your password'}
-              {mode === 'reset' && 'Enter OTP & new password'}
+              {mode === 'reset' && 'Set a new password'}
             </h3>
-            <p className="text-xs text-slate-500 mt-1">
-              {mode === 'login' && 'Enter your credentials to access your saved CV and job pipeline.'}
-              {mode === 'register' && 'Start matching your CV against real live openings with strong account security.'}
-              {mode === 'verify_email' && `Enter the 6-digit code sent to ${email || 'your email address'}.`}
-              {mode === 'forgot' && 'Enter your registered email and we will send a 6-digit password reset OTP.'}
-              {mode === 'reset' && `Enter the 6-digit OTP sent to ${email} and choose a strong new password.`}
+            <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">
+              {mode === 'login' && 'Sign in to access your CV profile and validated openings.'}
+              {mode === 'register' && 'Start matching your CV against verified openings in minutes.'}
+              {mode === 'verify_email' && `Enter the 6-digit verification code sent to ${email || 'your email'}.`}
+              {mode === 'forgot' && 'Enter your email to receive a 6-digit password reset OTP.'}
+              {mode === 'reset' && `Enter the 6-digit code sent to ${email} and choose a strong password.`}
             </p>
           </div>
 
           {error && (
-            <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+            <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-start gap-2.5 animate-fadeIn">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-              <span>{error}</span>
+              <span className="leading-relaxed">{error}</span>
             </div>
           )}
 
           {infoMsg && (
-            <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2">
+            <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-start gap-2.5 animate-fadeIn">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
-              <span>{infoMsg}</span>
+              <span className="leading-relaxed">{infoMsg}</span>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'register' && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Full Name</label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Arjun Nair"
-                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 focus:bg-white transition-all"
+                    placeholder="Arjun Nair"
+                    className={inputBase}
                   />
                 </div>
               </div>
@@ -361,57 +334,45 @@ export default function AuthPage({ onAuthSuccess }) {
 
             {(mode === 'login' || mode === 'register' || mode === 'forgot') && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 focus:bg-white transition-all"
+                    placeholder="you@gmail.com"
+                    className={inputBase}
                   />
                 </div>
               </div>
             )}
 
             {(mode === 'verify_email' || mode === 'reset') && (
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-700">6-Digit Email OTP</label>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-slate-700">Verification Code</label>
                   <button
                     type="button"
                     disabled={cooldown > 0 || resending}
                     onClick={() => handleResend(mode === 'verify_email' ? 'verify_email' : 'password_reset')}
-                    className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 disabled:text-slate-400 cursor-pointer disabled:cursor-not-allowed"
+                    className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 disabled:text-slate-400 cursor-pointer disabled:cursor-not-allowed transition-colors"
                   >
                     {resending
                       ? 'Sending...'
                       : cooldown > 0
                       ? `Resend in ${cooldown}s`
-                      : 'Resend OTP'}
+                      : 'Resend code'}
                   </button>
                 </div>
-                <div className="relative">
-                  <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    required
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="Enter 6-digit code"
-                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm tracking-[0.35em] font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 focus:bg-white transition-all"
-                  />
-                </div>
+                <OtpBoxInput value={otp} onChange={setOtp} disabled={loading} autoFocus />
               </div>
             )}
 
             {(mode === 'login' || mode === 'register' || mode === 'reset') && (
               <div>
-                <div className="flex items-center justify-between mb-1">
+                <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-xs font-semibold text-slate-700">
                     {mode === 'reset' ? 'New Password' : 'Password'}
                   </label>
@@ -419,14 +380,14 @@ export default function AuthPage({ onAuthSuccess }) {
                     <button
                       type="button"
                       onClick={() => switchMode('forgot')}
-                      className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+                      className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer transition-colors"
                     >
                       Forgot password?
                     </button>
                   )}
                 </div>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
@@ -437,12 +398,12 @@ export default function AuthPage({ onAuthSuccess }) {
                         ? 'Enter your password'
                         : 'Min 8 chars (A-Z, a-z, 0-9)'
                     }
-                    className="w-full pl-9 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 focus:bg-white transition-all"
+                    className={`${inputBase} pr-10`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -450,20 +411,20 @@ export default function AuthPage({ onAuthSuccess }) {
                 </div>
 
                 {(mode === 'register' || mode === 'reset') && (
-                  <div className="mt-2 grid grid-cols-2 gap-1 text-[10px]">
+                  <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-[11px]">
                     {[
                       { ok: pwChecks.length, label: '8+ characters' },
-                      { ok: pwChecks.upper, label: '1 uppercase (A-Z)' },
-                      { ok: pwChecks.lower, label: '1 lowercase (a-z)' },
-                      { ok: pwChecks.digit, label: '1 number (0-9)' },
+                      { ok: pwChecks.upper, label: 'Uppercase (A-Z)' },
+                      { ok: pwChecks.lower, label: 'Lowercase (a-z)' },
+                      { ok: pwChecks.digit, label: 'Number (0-9)' },
                     ].map((req) => (
                       <div
                         key={req.label}
-                        className={`flex items-center gap-1 font-medium ${
+                        className={`flex items-center gap-1.5 font-medium transition-colors ${
                           req.ok ? 'text-emerald-700' : 'text-slate-400'
                         }`}
                       >
-                        <CheckCircle2 className="w-3 h-3 shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                         <span>{req.label}</span>
                       </div>
                     ))}
@@ -474,16 +435,18 @@ export default function AuthPage({ onAuthSuccess }) {
 
             {mode === 'reset' && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Confirm New Password
+                </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter new password"
-                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 focus:bg-white transition-all"
+                    className={inputBase}
                   />
                 </div>
               </div>
@@ -492,20 +455,20 @@ export default function AuthPage({ onAuthSuccess }) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
+              className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-60 text-white text-[13px] font-semibold rounded-xl shadow-sm shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
               {loading ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Please wait...</span>
+                  <span>Processing...</span>
                 </>
               ) : (
                 <>
                   <span>
                     {mode === 'login' && 'Sign In to Workspace'}
                     {mode === 'register' && 'Create Free Account'}
-                    {mode === 'verify_email' && 'Verify Email & Continue'}
-                    {mode === 'forgot' && 'Send 6-Digit Reset OTP'}
+                    {mode === 'verify_email' && 'Verify & Continue'}
+                    {mode === 'forgot' && 'Send Reset Code'}
                     {mode === 'reset' && 'Reset Password'}
                   </span>
                   <ArrowRight className="w-4 h-4" />
