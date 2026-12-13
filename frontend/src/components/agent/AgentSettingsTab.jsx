@@ -65,34 +65,19 @@ export default function AgentSettingsTab({
 
   return (
     <div className="space-y-6">
-      {/* Unified Header Action Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Clean Step 2 Header */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
             <Sliders className="w-5 h-5 text-emerald-600" />
             <span>Step 2: Search Criteria &amp; Validation Rules</span>
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Combined with your verified CV skills to query live job APIs directly with budgeted early-stop validation.
+            Select your target roles, global locations, and filters below — then save or launch live job validation at the bottom.
           </p>
         </div>
-        <div className="grid grid-cols-1 sm:flex items-center gap-2.5 w-full lg:w-auto">
-          <button
-            onClick={() => handleSavePreferences()}
-            disabled={savingProfile || isRunning}
-            className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer border border-slate-200"
-          >
-            {savingProfile ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-            <span>Save Filters</span>
-          </button>
-          <button
-            onClick={() => handleSaveAndTriggerAgent()}
-            disabled={isRunning}
-            className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
-          >
-            {isRunning ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-white" />}
-            <span>{isRunning ? 'Scanning & Validating...' : 'Find & Validate Real Jobs'}</span>
-          </button>
+        <div className="text-[11px] font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-600">
+          {(prefForm.target_roles || []).length} Roles • {(prefForm.target_countries || []).length} Locations
         </div>
       </div>
 
@@ -326,6 +311,34 @@ export default function AgentSettingsTab({
               })}
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Bottom Save & Launch Action Bar */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <p className="text-xs text-slate-500">
+          Ready? Save your search rules or run live validation across job portals now.
+        </p>
+
+        <div className="grid grid-cols-1 sm:flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => handleSavePreferences()}
+            disabled={savingProfile || isRunning}
+            className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer border border-slate-200"
+          >
+            {savingProfile ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+            <span>Save Filters</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSaveAndTriggerAgent()}
+            disabled={isRunning}
+            className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
+          >
+            {isRunning ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-white" />}
+            <span>{isRunning ? 'Scanning & Validating...' : 'Find & Validate Real Jobs'}</span>
+          </button>
         </div>
       </div>
     </div>
