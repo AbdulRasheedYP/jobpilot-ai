@@ -87,6 +87,8 @@ class SerpApiGoogleJobsAdapter(JobSourceAdapter):
         }
         if loc_clean and loc_clean.lower() not in ("remote", "worldwide", "anywhere", "all"):
             params["location"] = loc_clean
+        if remote_only or loc_clean.lower() == "remote":
+            params["ltype"] = "1"
         tbs = _map_serpapi_tbs(posted_within_days)
         if tbs:
             params["tbs"] = tbs

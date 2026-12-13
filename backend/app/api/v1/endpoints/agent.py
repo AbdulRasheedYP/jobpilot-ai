@@ -31,41 +31,11 @@ async def start_run(
     current_user: UserProfile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Launch an autonomous agent cycle (Discovery -> Matching -> Prep -> Auto-apply).
-    Validates that candidate has configured Target Roles and Target Locations.
-    """
-    from backend.app.services.preference_service import get_or_create_preferences
-    pref = get_or_create_preferences(db, current_user.id)
-    
-    clean_roles = [r.strip() for r in (pref.target_roles or []) if r and r.strip()]
-    if not clean_roles:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Target Roles are required to start the agent cycle. Please add at least one target role in Agent Search Settings.",
-        )
-    
-    clean_locations = [c.strip() for c in (pref.target_countries or []) if c and c.strip()]
-    if not clean_locations:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Target Search Locations are required to start the agent cycle. Please add at least one location in Agent Search Settings.",
-        )
-
-    if not pref.work_modes or not len(pref.work_modes):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Allowed Work Modes are required. Please select at least one work mode in Search Settings.",
-        )
-
+    """Launch a validated job discovery & 3-layer matching agent cycle."""
     run_type = payload.run_type if payload and payload.run_type else "FULL_CYCLE"
     cycle_limit = payload.limit if payload and payload.limit else 25
-    run = agent_service.create_agent_run(db=db, user=current_user)
-    
-    # Execute cycle
-    return await agent_service.execute_agent_cycle(
+    return await agent_service.start_validated_run(
         db=db,
-        run_id=run.id,
         user=current_user,
         run_type=run_type,
         limit=cycle_limit,

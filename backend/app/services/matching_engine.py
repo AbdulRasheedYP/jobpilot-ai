@@ -495,30 +495,56 @@ def batch_evaluate_jobs(
     user: UserProfile,
     limit: int = 50,
     force_reevaluate: bool = False,
+    priority_job_ids: Optional[List[uuid.UUID]] = None,
 ) -> Tuple[int, int, int]:
-    """Evaluates active jobs for the candidate profile. If force_reevaluate=True, re-evaluates all active jobs."""
+    """
+    Evaluate active jobs for the candidate profile.
+    Prioritizes freshly fetched/updated jobs from the current search query first
+    so existing DB records matching a new search are never skipped by limit caps.
+    """
     from sqlalchemy import select
 
-    if force_reevaluate:
-        target_jobs = (
+    target_jobs: List[Job] = []
+    seen_ids = set()
+
+    if priority_job_ids:
+        unique_priority_ids = list(dict.fromkeys(priority_job_ids))
+        priority_jobs = (
             db.query(Job)
-            .filter(Job.is_active == True)
-            .order_by(Job.created_at.desc())
-            .limit(limit)
+            .filter(Job.is_active == True, Job.id.in_(unique_priority_ids))
             .all()
         )
-    else:
-        evaluated_ids_stmt = (
-            select(JobMatch.job_id)
-            .filter(JobMatch.user_profile_id == user.id)
-        )
-        target_jobs = (
-            db.query(Job)
-            .filter(Job.is_active == True, ~Job.id.in_(evaluated_ids_stmt))
-            .order_by(Job.created_at.desc())
-            .limit(limit)
-            .all()
-        )
+        for job in priority_jobs:
+            if job.id not in seen_ids:
+                target_jobs.append(job)
+                seen_ids.add(job.id)
+
+    remaining = max(0, limit - len(target_jobs))
+    if remaining > 0:
+        if force_reevaluate:
+            extra_jobs = (
+                db.query(Job)
+                .filter(Job.is_active == True)
+                .order_by(Job.created_at.desc())
+                .limit(remaining + len(seen_ids))
+                .all()
+            )
+        else:
+            evaluated_ids_stmt = (
+                select(JobMatch.job_id)
+                .filter(JobMatch.user_profile_id == user.id)
+            )
+            extra_jobs = (
+                db.query(Job)
+                .filter(Job.is_active == True, ~Job.id.in_(evaluated_ids_stmt))
+                .order_by(Job.created_at.desc())
+                .limit(remaining + len(seen_ids))
+                .all()
+            )
+        for job in extra_jobs:
+            if job.id not in seen_ids and len(target_jobs) < max(limit, len(priority_job_ids or [])):
+                target_jobs.append(job)
+                seen_ids.add(job.id)
 
     evaluated_count = 0
     eligible_count = 0

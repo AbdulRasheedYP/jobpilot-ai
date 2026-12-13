@@ -9,6 +9,8 @@ from backend.app.adapters.sources.base import (
     strip_html,
     is_valid_external_job_url,
     matches_search_query,
+    parse_posted_at,
+    location_matches_remote_pool,
 )
 
 logger = logging.getLogger(__name__)
@@ -66,23 +68,10 @@ class RemotiveAdapter(JobSourceAdapter):
                         if not matches_search_query(content, search_term):
                             continue
 
-                    if location and location.lower() not in ("remote", "worldwide", "anywhere", "all"):
-                        loc_lower = location.lower()
-                        req_lower = req_loc.lower()
-                        is_global = any(g in req_lower for g in ("worldwide", "anywhere", "global", "remote"))
-                        if not is_global and loc_lower not in req_lower:
-                            continue
+                    if not location_matches_remote_pool(location, req_loc):
+                        continue
 
-                    posted_at = None
-                    if item.get("publication_date"):
-                        try:
-                            posted_at = datetime.fromisoformat(
-                                str(item["publication_date"]).replace("Z", "+00:00")
-                            )
-                            if posted_at.tzinfo is None:
-                                posted_at = posted_at.replace(tzinfo=timezone.utc)
-                        except Exception:
-                            posted_at = None
+                    posted_at = parse_posted_at(item.get("publication_date"))
 
                     jobs.append(
                         JobPayload(

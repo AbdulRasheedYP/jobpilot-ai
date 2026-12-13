@@ -9,6 +9,7 @@ from backend.app.adapters.sources.base import (
     normalize_url,
     is_valid_external_job_url,
     resolve_country_code,
+    parse_posted_at,
 )
 
 logger = logging.getLogger(__name__)
@@ -96,14 +97,7 @@ class JSearchAdapter(JobSourceAdapter):
                     job_location = ", ".join(loc_parts) if loc_parts else (loc_clean or "Remote")
                     is_remote = bool(item.get("job_is_remote", False))
 
-                    posted_at = None
-                    if item.get("job_posted_at_datetime_utc"):
-                        try:
-                            posted_at = datetime.fromisoformat(
-                                str(item["job_posted_at_datetime_utc"]).replace("Z", "+00:00")
-                            )
-                        except Exception:
-                            pass
+                    posted_at = parse_posted_at(item.get("job_posted_at_datetime_utc"))
 
                     sal_min = item.get("job_min_salary")
                     sal_max = item.get("job_max_salary")

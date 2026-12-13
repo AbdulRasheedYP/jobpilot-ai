@@ -127,3 +127,25 @@ async def test_agent_run_requires_target_locations(async_client: AsyncClient, au
         headers=auth_headers,
         json={"target_roles": ["Python Developer"], "target_countries": ["India", "Remote"]},
     )
+
+
+def test_build_targeted_api_queries_uses_cv_skills_and_experience():
+    from backend.app.services.agent_service import build_targeted_api_queries
+
+    queries = build_targeted_api_queries(
+        target_roles=["Backend Developer", "Python Developer"],
+        cv_skills=["FastAPI", "PostgreSQL"],
+        experience_levels=["fresher", "junior"],
+    )
+    assert "Backend Developer" in queries
+    assert "Backend Developer FastAPI" in queries
+    assert "Junior Backend Developer" in queries
+    assert "Python Developer FastAPI" in queries
+
+    senior_queries = build_targeted_api_queries(
+        target_roles=["Backend Developer"],
+        cv_skills=["Python"],
+        experience_levels=["senior"],
+    )
+    assert "Backend Developer Python" in senior_queries
+    assert all("junior" not in q.lower() for q in senior_queries)

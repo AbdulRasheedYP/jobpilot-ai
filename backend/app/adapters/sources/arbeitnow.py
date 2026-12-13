@@ -9,6 +9,8 @@ from backend.app.adapters.sources.base import (
     strip_html,
     is_valid_external_job_url,
     matches_search_query,
+    parse_posted_at,
+    location_matches_remote_pool,
 )
 
 logger = logging.getLogger(__name__)
@@ -74,16 +76,10 @@ class ArbeitnowAdapter(JobSourceAdapter):
                         if search_term and not matches_search_query(content_to_match, search_term):
                             continue
 
-                        if location and location.lower() not in ("remote", "worldwide", "anywhere", "all"):
-                            if location.lower() not in job_location.lower() and not is_remote:
-                                continue
+                        if not location_matches_remote_pool(location, job_location, is_remote=is_remote):
+                            continue
 
-                        posted_at = None
-                        if item.get("created_at"):
-                            try:
-                                posted_at = datetime.fromtimestamp(item["created_at"], tz=timezone.utc)
-                            except Exception:
-                                pass
+                        posted_at = parse_posted_at(item.get("created_at"))
 
                         jobs.append(
                             JobPayload(

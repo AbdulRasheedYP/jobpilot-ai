@@ -9,6 +9,8 @@ from backend.app.adapters.sources.base import (
     strip_html,
     is_valid_external_job_url,
     matches_search_query,
+    parse_posted_at,
+    location_matches_remote_pool,
 )
 
 logger = logging.getLogger(__name__)
@@ -68,24 +70,10 @@ class RemoteOKAdapter(JobSourceAdapter):
                         if not matches_search_query(content, search_term):
                             continue
 
-                    if location and location.lower() not in ("remote", "worldwide", "anywhere", "all"):
-                        loc_lower = location.lower()
-                        req_lower = req_loc.lower()
-                        is_global = any(g in req_lower for g in ("worldwide", "anywhere", "global", "remote"))
-                        if not is_global and loc_lower not in req_lower:
-                            continue
+                    if not location_matches_remote_pool(location, req_loc):
+                        continue
 
-                    posted_at = None
-                    if item.get("epoch"):
-                        try:
-                            posted_at = datetime.fromtimestamp(int(item["epoch"]), tz=timezone.utc)
-                        except Exception:
-                            pass
-                    elif item.get("date"):
-                        try:
-                            posted_at = datetime.fromisoformat(str(item["date"]).replace("Z", "+00:00"))
-                        except Exception:
-                            pass
+                    posted_at = parse_posted_at(item.get("epoch") or item.get("date"))
 
                     sal_min = item.get("salary_min")
                     sal_max = item.get("salary_max")

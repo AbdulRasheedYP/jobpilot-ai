@@ -113,6 +113,39 @@ def matches_search_query(content_to_match: str, search_term: str) -> bool:
     return any(re.search(r"\b" + re.escape(k) + r"\b", content_to_match) for k in terms_to_check)
 
 
+def parse_posted_at(value: Any) -> Optional[datetime]:
+    """Parse Unix epoch timestamps or ISO-8601 date strings into UTC-aware datetimes."""
+    if value is None or value == "":
+        return None
+    try:
+        if isinstance(value, (int, float)):
+            return datetime.fromtimestamp(int(value), tz=timezone.utc)
+        raw_str = str(value).strip()
+        if not raw_str or raw_str.lower() == "nan":
+            return None
+        if raw_str.isdigit():
+            return datetime.fromtimestamp(int(raw_str), tz=timezone.utc)
+        dt = datetime.fromisoformat(raw_str.replace("Z", "+00:00"))
+        return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+    except Exception:
+        return None
+
+
+def location_matches_remote_pool(
+    target_location: Optional[str],
+    job_location: str,
+    is_remote: bool = False,
+) -> bool:
+    """Match a remote/regional job location against a candidate location query."""
+    if not target_location or target_location.lower() in ("remote", "worldwide", "anywhere", "all"):
+        return True
+    loc_lower = target_location.lower()
+    req_lower = (job_location or "").lower()
+    if any(g in req_lower for g in ("worldwide", "anywhere", "global", "remote")):
+        return True
+    return loc_lower in req_lower or is_remote
+
+
 @dataclass
 class JobPayload:
     external_id: str

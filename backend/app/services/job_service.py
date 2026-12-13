@@ -183,6 +183,7 @@ async def ingest_jobs_from_source(
     new_count = 0
     updated_count = 0
     skipped_count = 0
+    touched_jobs: List[Job] = []
 
     for p in fetched_payloads:
         if source.code != "mock_portal" and not is_valid_external_job_url(p.application_url):
@@ -218,6 +219,7 @@ async def ingest_jobs_from_source(
             if p.salary_max:
                 existing.salary_max = p.salary_max
             updated_count += 1
+            touched_jobs.append(existing)
         else:
             # Insert new job
             new_job = Job(
@@ -244,6 +246,7 @@ async def ingest_jobs_from_source(
             )
             db.add(new_job)
             new_count += 1
+            touched_jobs.append(new_job)
 
     db.commit()
 
@@ -254,7 +257,62 @@ async def ingest_jobs_from_source(
         new_jobs=new_count,
         updated_jobs=updated_count,
         skipped_jobs=skipped_count,
+        touched_job_ids=[j.id for j in touched_jobs if j.id],
     )
+
+
+def _apply_job_filters(
+    q,
+    is_remote: Optional[bool] = None,
+    source_id: Optional[uuid.UUID] = None,
+    role: Optional[str] = None,
+    location: Optional[str] = None,
+    posted_within_days: Optional[int] = None,
+    query: Optional[str] = None,
+):
+    """Apply shared job listing search and freshness filters to a SQLAlchemy query."""
+    if is_remote is not None:
+        q = q.filter(Job.is_remote == is_remote)
+    if source_id:
+        q = q.filter(Job.source_id == source_id)
+    if role:
+        q = q.filter(Job.title.ilike(f"%{role}%"))
+    if location:
+        q = q.filter(Job.location.ilike(f"%{location}%"))
+    if posted_within_days is not None and posted_within_days > 0:
+        from datetime import datetime, timezone, timedelta
+        cutoff = datetime.now(timezone.utc) - timedelta(days=posted_within_days)
+        q = q.filter(Job.posted_at >= cutoff)
+    if query:
+        q = q.filter(
+            or_(
+                Job.title.ilike(f"%{query}%"),
+                Job.company_name.ilike(f"%{query}%"),
+                Job.description.ilike(f"%{query}%"),
+                Job.location.ilike(f"%{query}%"),
+            )
+        )
+    return q
+
+
+def _attach_user_match_context(
+    job_item: Job,
+    match_item: Optional[JobMatch],
+    app_item: Optional[Application],
+) -> Job:
+    """Attach transient match evaluation and application state onto a Job instance."""
+    job_item.match_score = match_item.overall_score if match_item else 0.0
+    job_item.eligibility_passed = match_item.eligibility_passed if match_item else None
+    job_item.decision_reasons = match_item.decision_reasons if match_item else []
+    job_item.matched_skills = match_item.matched_skills if match_item else []
+    job_item.missing_skills = match_item.missing_skills if match_item else []
+    job_item.score_breakdown = match_item.score_breakdown if match_item else {}
+    job_item.validation_steps = (
+        (match_item.eligibility_details or {}).get("validation_steps", [])
+        if match_item else []
+    )
+    job_item.is_applied = bool(app_item)
+    return job_item
 
 
 def list_jobs(
@@ -296,102 +354,47 @@ def list_jobs(
                 JobMatch.eligibility_passed == True,
                 JobMatch.overall_score >= threshold,
             )
-
-        if is_remote is not None:
-            q = q.filter(Job.is_remote == is_remote)
-
-        if source_id:
-            q = q.filter(Job.source_id == source_id)
-
-        if role:
-            q = q.filter(Job.title.ilike(f"%{role}%"))
-
-        if location:
-            q = q.filter(Job.location.ilike(f"%{location}%"))
-
-        if min_score is not None and not validated_only:
+        elif min_score is not None:
             q = q.filter(JobMatch.overall_score >= min_score)
 
-        if posted_within_days is not None and posted_within_days > 0:
-            from datetime import datetime, timezone, timedelta
-            cutoff = datetime.now(timezone.utc) - timedelta(days=posted_within_days)
-            q = q.filter(Job.posted_at >= cutoff)
-
-        if query:
-            search_filter = or_(
-                Job.title.ilike(f"%{query}%"),
-                Job.company_name.ilike(f"%{query}%"),
-                Job.description.ilike(f"%{query}%"),
-                Job.location.ilike(f"%{query}%"),
-            )
-            q = q.filter(search_filter)
+        q = _apply_job_filters(
+            q,
+            is_remote=is_remote,
+            source_id=source_id,
+            role=role,
+            location=location,
+            posted_within_days=posted_within_days,
+            query=query,
+        )
 
         total = q.count()
         pages = math.ceil(total / size) if total > 0 else 1
         offset = (page - 1) * size
-
         if sort_by == "match_score":
             q = q.order_by(JobMatch.overall_score.desc().nullslast(), Job.created_at.desc())
         else:
             q = q.order_by(desc(Job.created_at))
 
         results = q.offset(offset).limit(size).all()
-
-        items = []
-        for job_item, match_item, app_item in results:
-            job_item.match_score = match_item.overall_score if match_item else 0.0
-            job_item.eligibility_passed = match_item.eligibility_passed if match_item else None
-            job_item.decision_reasons = match_item.decision_reasons if match_item else []
-            job_item.matched_skills = match_item.matched_skills if match_item else []
-            job_item.missing_skills = match_item.missing_skills if match_item else []
-            job_item.score_breakdown = match_item.score_breakdown if match_item else {}
-            job_item.validation_steps = (
-                (match_item.eligibility_details or {}).get("validation_steps", [])
-                if match_item else []
-            )
-            job_item.is_applied = True if app_item else False
-            items.append(job_item)
-
+        items = [_attach_user_match_context(job_item, match_item, app_item) for job_item, match_item, app_item in results]
         return items, total, pages
 
-    # Fallback for unauthenticated or generic listing
     q = db.query(Job).options(joinedload(Job.source)).filter(Job.is_active == True)
-
-    if is_remote is not None:
-        q = q.filter(Job.is_remote == is_remote)
-
-    if source_id:
-        q = q.filter(Job.source_id == source_id)
-
-    if role:
-        q = q.filter(Job.title.ilike(f"%{role}%"))
-
-    if location:
-        q = q.filter(Job.location.ilike(f"%{location}%"))
-
-    if posted_within_days is not None and posted_within_days > 0:
-        from datetime import datetime, timezone, timedelta
-        cutoff = datetime.now(timezone.utc) - timedelta(days=posted_within_days)
-        q = q.filter(Job.posted_at >= cutoff)
-
-    if query:
-        search_filter = or_(
-            Job.title.ilike(f"%{query}%"),
-            Job.company_name.ilike(f"%{query}%"),
-            Job.description.ilike(f"%{query}%"),
-            Job.location.ilike(f"%{query}%"),
-        )
-        q = q.filter(search_filter)
-
+    q = _apply_job_filters(
+        q,
+        is_remote=is_remote,
+        source_id=source_id,
+        role=role,
+        location=location,
+        posted_within_days=posted_within_days,
+        query=query,
+    )
     total = q.count()
     pages = math.ceil(total / size) if total > 0 else 1
     offset = (page - 1) * size
     items = q.order_by(desc(Job.created_at)).offset(offset).limit(size).all()
     for job in items:
-        job.match_score = 0.0
-        job.decision_reasons = []
-        job.matched_skills = []
-        job.is_applied = False
+        _attach_user_match_context(job, None, None)
 
     return items, total, pages
 
@@ -401,25 +404,10 @@ def get_job_by_id(db: Session, job_id: uuid.UUID, user: Optional[UserProfile] = 
     if not job:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Job listing not found",
+            detail="Job listing not found",
         )
     if user:
         match = db.query(JobMatch).filter(JobMatch.job_id == job_id, JobMatch.user_profile_id == user.id).first()
         app = db.query(Application).filter(Application.job_id == job_id, Application.user_profile_id == user.id).first()
-        job.match_score = match.overall_score if match else 0.0
-        job.eligibility_passed = match.eligibility_passed if match else None
-        job.decision_reasons = match.decision_reasons if match else []
-        job.matched_skills = match.matched_skills if match else []
-        job.missing_skills = match.missing_skills if match else []
-        job.score_breakdown = match.score_breakdown if match else {}
-        job.validation_steps = (
-            (match.eligibility_details or {}).get("validation_steps", [])
-            if match else []
-        )
-        job.is_applied = True if app else False
-    else:
-        job.match_score = 0.0
-        job.decision_reasons = []
-        job.matched_skills = []
-        job.is_applied = False
-    return job
+        return _attach_user_match_context(job, match, app)
+    return _attach_user_match_context(job, None, None)

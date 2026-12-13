@@ -10,6 +10,7 @@ from backend.app.adapters.sources.base import (
     normalize_url,
     is_valid_external_job_url,
     resolve_country_code,
+    parse_posted_at,
 )
 
 logger = logging.getLogger(__name__)
@@ -87,13 +88,7 @@ class AdzunaAdapter(JobSourceAdapter):
 
                     salary_min = item.get("salary_min")
                     salary_max = item.get("salary_max")
-                    created_str = item.get("created")
-                    posted_at = None
-                    if created_str:
-                        try:
-                            posted_at = datetime.fromisoformat(created_str.replace("Z", "+00:00"))
-                        except Exception:
-                            pass
+                    posted_at = parse_posted_at(item.get("created"))
 
                     payload = JobPayload(
                         external_id=external_id,

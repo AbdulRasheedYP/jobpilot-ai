@@ -85,3 +85,4 @@ class JobSyncResponse(BaseModel):
     new_jobs: int
     updated_jobs: int
     skipped_jobs: int
+    touched_job_ids: List[uuid.UUID] = Field(default_factory=list, exclude=True)
