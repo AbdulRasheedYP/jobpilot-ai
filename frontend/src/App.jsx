@@ -821,7 +821,7 @@ export default function App() {
           onAuthSuccess={() => {
             resetWorkspaceState();
             setIsAuthenticated(true);
-            setActiveTab('profile');
+            setActiveTab('overview');
           }}
         />
       </>
@@ -857,6 +857,8 @@ export default function App() {
             jobs={jobs}
             setActiveTab={setActiveTab}
             hasEverRun={hasEverRun}
+            stepStatus={stepStatus}
+            skillsCount={(profileForm?.skills || []).length}
           />
         )}
 
@@ -879,6 +881,7 @@ export default function App() {
             setViewingApp={setViewingApp}
             setModalTab={setModalTab}
             handleDeleteApplication={handleDeleteApplication}
+            setActiveTab={setActiveTab}
           />
         )}
 
@@ -897,6 +900,7 @@ export default function App() {
             confirmingResume={confirmingResume}
             handleSaveProfile={handleSaveProfile}
             savingProfile={savingProfile}
+            setActiveTab={setActiveTab}
             handleAddSkill={handleAddSkill}
             handleRemoveSkill={handleRemoveSkill}
             handleSelectSkillOption={handleSelectSkillOption}

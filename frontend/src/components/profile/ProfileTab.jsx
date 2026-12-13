@@ -14,6 +14,7 @@ import {
   Search,
   Plus,
   Trash2,
+  ArrowRight,
 } from 'lucide-react';
 export default function ProfileTab({
   metaOptions,
@@ -29,6 +30,7 @@ export default function ProfileTab({
   confirmingResume,
   handleSaveProfile,
   savingProfile,
+  setActiveTab,
   handleAddSkill,
   handleRemoveSkill,
   handleSelectSkillOption,
@@ -54,10 +56,10 @@ export default function ProfileTab({
         <div>
           <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
             <UserCheck className="w-5 h-5 text-emerald-600" />
-            <span>Candidate Profile & Decision Center</span>
+            <span>Step 1: CV &amp; Profile Verification</span>
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Auto-filled from your CV. Use the side menu below to review and configure roles, locations, skills, and experience.
+            Upload your CV and review extracted details using the section menu below before running job validation.
           </p>
         </div>
 
@@ -88,8 +90,19 @@ export default function ProfileTab({
             ) : (
               <Save className="w-3.5 h-3.5" />
             )}
-            <span>{savingProfile ? 'Saving & Re-scoring...' : 'Save Profile & Re-score Jobs'}</span>
+            <span>{savingProfile ? 'Saving Profile...' : 'Save Profile'}</span>
           </button>
+
+          {setActiveTab && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('agent')}
+              className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
+            >
+              <span>Next: Search Setup</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -693,22 +706,34 @@ export default function ProfileTab({
           )}
 
           {/* Bottom Global Save Bar */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs text-slate-500">
-              Changes apply immediately to your candidate profile and job match scoring.
+              Save confirmed skills, experience, and education before moving to Step 2.
             </span>
-            <button
-              onClick={handleSaveProfile}
-              disabled={savingProfile}
-              className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center gap-2 shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
-            >
-              {savingProfile ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
-              ) : (
-                <Save className="w-4 h-4" />
+            <div className="flex items-center gap-2.5">
+              <button
+                onClick={handleSaveProfile}
+                disabled={savingProfile}
+                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center gap-2 shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
+              >
+                {savingProfile ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Save className="w-4 h-4" />
+                )}
+                <span>{savingProfile ? 'Saving Profile...' : 'Save Profile'}</span>
+              </button>
+              {setActiveTab && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('agent')}
+                  className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <span>Step 2: Search Setup</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               )}
-              <span>{savingProfile ? 'Saving & Re-scoring...' : 'Save Profile & Re-score Jobs'}</span>
-            </button>
+            </div>
           </div>
         </div>
       </div>

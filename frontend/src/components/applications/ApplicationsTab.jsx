@@ -7,14 +7,15 @@ export default function ApplicationsTab({
   setViewingApp,
   setModalTab,
   handleDeleteApplication,
+  setActiveTab,
 }) {
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Application Status & Audit Tracker</h2>
+          <h2 className="text-lg font-bold text-slate-900">Step 4: Applications Tracker</h2>
           <p className="text-xs text-slate-500">
-            Real-time status, verifiable employer submission receipts, and tailored documents.
+            Track every company link you applied to, along with your CV snapshot and verification status.
           </p>
         </div>
       </div>
@@ -23,10 +24,10 @@ export default function ApplicationsTab({
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 text-slate-600 uppercase tracking-wider font-semibold border-b border-slate-200">
             <tr>
-              <th className="py-3 px-4">Role & Company</th>
+              <th className="py-3 px-4">Role &amp; Company</th>
               <th className="py-3 px-4">Status</th>
-              <th className="py-3 px-4">Submission Receipt</th>
-              <th className="py-3 px-4">Submitted At</th>
+              <th className="py-3 px-4">Tracking ID</th>
+              <th className="py-3 px-4">Applied At</th>
               <th className="py-3 px-4 text-right">Actions</th>
             </tr>
           </thead>
@@ -92,7 +93,7 @@ export default function ApplicationsTab({
                             title="Open live employer job page"
                           >
                             <ExternalLink className="w-3 h-3 text-slate-600" />
-                            <span>Portal</span>
+                            <span>Apply Link</span>
                           </a>
                         )}
 
@@ -123,8 +124,17 @@ export default function ApplicationsTab({
               })
             ) : (
               <tr>
-                <td colSpan={5} className="py-8 text-center text-slate-500">
-                  No applications tracked yet. Go to "Discovered Jobs" to find matches and self-apply!
+                <td colSpan={5} className="py-10 text-center text-slate-500 space-y-3">
+                  <p>No applications tracked yet. Open Validated Jobs, apply on the official company link, and click &quot;I Applied (Track)&quot;.</p>
+                  {setActiveTab && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('jobs')}
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-lg cursor-pointer transition-colors"
+                    >
+                      Go to Step 3: Validated Jobs
+                    </button>
+                  )}
                 </td>
               </tr>
             )}

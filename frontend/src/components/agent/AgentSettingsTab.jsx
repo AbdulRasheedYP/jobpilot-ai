@@ -113,10 +113,10 @@ export default function AgentSettingsTab({
           <div>
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <Sliders className="w-5 h-5 text-emerald-600" />
-              <span>Agent Search Settings</span>
+              <span>Step 2: Search Criteria &amp; Validation Rules</span>
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Configure target roles, locations, work modes, date freshness, and match score threshold. Runs autonomous discovery and scoring cycle.
+              Set target roles, locations, work modes, freshness, and minimum CV match threshold to validate real job feeds.
             </p>
           </div>
           <div className="flex items-center space-x-2">
@@ -126,7 +126,7 @@ export default function AgentSettingsTab({
               className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl flex items-center gap-1.5 transition-all cursor-pointer border border-slate-200"
             >
               {savingProfile ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              <span>Save Settings</span>
+              <span>Save Filters</span>
             </button>
             <button
               onClick={onStartCycle}
@@ -134,7 +134,7 @@ export default function AgentSettingsTab({
               className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center gap-2 shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
             >
               {isRunning ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-white" />}
-              <span>{isRunning ? 'Discovering & Scoring Jobs...' : 'Start Agent Cycle'}</span>
+              <span>{isRunning ? 'Scanning & Validating...' : 'Find & Validate Real Jobs'}</span>
             </button>
           </div>
         </div>
@@ -546,7 +546,9 @@ export default function AgentSettingsTab({
             </p>
           )}
           <span className="text-[11px] text-slate-400 block">
-            Target package range: {prefForm.min_salary || 6} – {prefForm.max_salary || 15} LPA ({prefForm.currency || 'INR'})
+            {prefForm.min_salary || prefForm.max_salary
+              ? `Target package filter: ${prefForm.min_salary || 'Any'} – ${prefForm.max_salary || 'Any'} LPA (${prefForm.currency || 'INR'})`
+              : 'Optional — leave blank to include all packages, or set min/target LPA.'}
           </span>
         </div>
 
@@ -576,15 +578,15 @@ export default function AgentSettingsTab({
           <div className="flex items-center gap-3">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
             <div className="text-xs text-emerald-900">
-              <strong className="block text-slate-900">Last Agent Cycle Finished Successfully!</strong>
-              <span>Discovered and scored matching jobs strictly based on your configured search settings.</span>
+              <strong className="block text-slate-900">Validation Cycle Finished Successfully!</strong>
+              <span>Live jobs were scanned and filtered step-by-step against your CV, Profile, and Search Criteria.</span>
             </div>
           </div>
           <button
             onClick={() => setActiveTab('jobs')}
             className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all cursor-pointer shrink-0"
           >
-            <span>View All in Discovered Jobs Feed</span>
+            <span>Open Step 3: Validated Jobs</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -628,7 +630,7 @@ export default function AgentSettingsTab({
             ))
           ) : (
             <div className="text-center py-10 text-slate-400 text-xs font-mono">
-              No audit events yet. Click "Start Cycle (Discover & Score 10 Jobs)" above to execute.
+              No audit events yet. Click &quot;Find &amp; Validate Real Jobs&quot; above to scan live feeds.
             </div>
           )}
         </div>

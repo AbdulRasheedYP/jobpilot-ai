@@ -3,7 +3,7 @@ import {
   Bot,
   RefreshCw,
   ShieldCheck,
-  Activity,
+  LayoutDashboard,
   Briefcase,
   CheckCircle2,
   UserCheck,
@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 const MENU_ITEMS = [
-  { id: 'overview', label: 'Overview', icon: Activity },
+  { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'profile', label: '1. CV & Profile', icon: UserCheck, stepKey: 'hasProfile' },
   { id: 'agent', label: '2. Search & Validation', icon: Sliders, stepKey: 'hasSearch' },
   { id: 'jobs', label: '3. Validated Jobs', icon: Briefcase, countKey: 'jobsCount' },
