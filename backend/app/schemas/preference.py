@@ -7,8 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 class JobPreferenceBase(BaseModel):
     target_roles: List[str] = Field(default_factory=lambda: ["Python Developer", "Backend Developer"])
     target_countries: List[str] = Field(default_factory=lambda: ["India", "Remote"])
-    work_modes: List[str] = Field(default_factory=lambda: ["remote", "hybrid", "onsite"])
-    experience_levels: List[str] = Field(default_factory=lambda: ["fresher", "junior", "trainee"])
+    work_modes: List[str] = Field(default_factory=lambda: ["remote", "onsite"])
+    experience_levels: List[str] = Field(default_factory=lambda: ["fresher", "junior"])
     min_salary: Optional[int] = None
     max_salary: Optional[int] = None
     currency: str = "INR"

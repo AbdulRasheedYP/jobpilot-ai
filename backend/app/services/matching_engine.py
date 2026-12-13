@@ -155,7 +155,7 @@ def check_eligibility(
         details["role_suitability"] = "PASS"
 
     # 3. Work mode & Location check
-    allowed_modes = [m.lower() for m in (pref.work_modes or ["remote", "hybrid", "onsite"])]
+    allowed_modes = [m.lower() for m in (pref.work_modes or ["remote", "onsite"])]
     candidate_locs = [
         l.strip().lower()
         for l in (pref.target_countries or []) + (user.preferred_locations or [])
