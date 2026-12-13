@@ -286,6 +286,27 @@ export default function AgentSettingsTab({
               onChange={(e) => setPrefForm({ ...prefForm, min_match_score: Number(e.target.value) })}
               className="w-full accent-emerald-600 cursor-pointer"
             />
+            <div className="grid grid-cols-4 gap-1.5 pt-0.5">
+              {[
+                { val: 50, label: '50% Broad' },
+                { val: 65, label: '65% Balanced' },
+                { val: 75, label: '75% Strong' },
+                { val: 85, label: '85% Strict' },
+              ].map((preset) => (
+                <button
+                  key={preset.val}
+                  type="button"
+                  onClick={() => setPrefForm({ ...prefForm, min_match_score: preset.val })}
+                  className={`py-1 px-1.5 rounded-lg border text-[10px] font-semibold cursor-pointer transition-colors ${
+                    Number(prefForm.min_match_score) === preset.val
+                      ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                      : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Max Validated Jobs per Run */}

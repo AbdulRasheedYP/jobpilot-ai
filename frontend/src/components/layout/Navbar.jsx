@@ -16,12 +16,12 @@ import {
 } from 'lucide-react';
 
 const MENU_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'profile', label: '1. CV & Profile', icon: UserCheck, stepKey: 'hasProfile' },
-  { id: 'agent', label: '2. Search & Rules', icon: Sliders, stepKey: 'hasSearch' },
-  { id: 'execution', label: '3. Agent Execution', icon: Activity, runItem: true, stepKey: 'hasJobs' },
-  { id: 'jobs', label: '4. Validated Jobs', icon: Briefcase, countKey: 'jobsCount' },
-  { id: 'applications', label: '5. Applications', icon: CheckCircle2, countKey: 'appsCount' },
+  { id: 'dashboard', label: 'Dashboard', desc: 'Workspace Overview & Quick Stats', icon: LayoutDashboard },
+  { id: 'profile', label: '1. CV & Profile', desc: 'Upload CV & Verify Candidate Facts', icon: UserCheck, stepKey: 'hasProfile' },
+  { id: 'agent', label: '2. Search & Rules', desc: 'Roles, Locations & Precision Thresholds', icon: Sliders, stepKey: 'hasSearch' },
+  { id: 'execution', label: '3. Agent Execution', desc: 'Live Wave Pipeline & Execution History', icon: Activity, runItem: true, stepKey: 'hasJobs' },
+  { id: 'jobs', label: '4. Validated Jobs', desc: 'Pre-Screened Real Jobs With Official Links', icon: Briefcase, countKey: 'jobsCount' },
+  { id: 'applications', label: '5. Applications', desc: 'Submitted & Self-Tracked Applications', icon: CheckCircle2, countKey: 'appsCount' },
 ];
 
 export default function Navbar({
@@ -203,9 +203,16 @@ export default function Navbar({
             >
               <Menu className="w-5 h-5" />
             </button>
-            <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
-              {activeItem.label}
-            </h2>
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate leading-tight">
+                {activeItem.label}
+              </h2>
+              {activeItem.desc && (
+                <p className="hidden sm:block text-[11px] text-slate-500 truncate">
+                  {activeItem.desc}
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center gap-2.5">

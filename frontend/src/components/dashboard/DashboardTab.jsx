@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Activity,
   Sliders,
   Building,
   MapPin,
@@ -46,11 +47,11 @@ export default function DashboardTab({
     },
     {
       num: 3,
-      title: 'Discover & Validate Jobs',
-      subtitle: 'Run 3-layer validation & apply via verified links',
+      title: 'Execute Live Validation',
+      subtitle: 'Watch real-time wave search & 3-layer job validation',
       done: Boolean(hasEverRun && jobs.length > 0),
-      cta: 'Run Validation',
-      tab: 'agent',
+      cta: 'Agent Execution',
+      tab: 'execution',
       icon: Play,
     },
   ];
@@ -172,8 +173,17 @@ export default function DashboardTab({
                 Passed Search Criteria, Profile Eligibility, and CV Match Score gates.
               </p>
             </div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
+                type="button"
+                onClick={() => setActiveTab('execution')}
+                className="text-xs text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Activity className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Execution Log</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab('agent')}
                 className="text-xs text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg border border-emerald-200 font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
               >
@@ -182,8 +192,9 @@ export default function DashboardTab({
               </button>
               {jobs.length > 0 && (
                 <button
+                  type="button"
                   onClick={() => setActiveTab('jobs')}
-                  className="text-xs text-slate-700 hover:text-emerald-700 font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                  className="text-xs text-white hover:bg-slate-800 font-semibold px-3 py-1.5 rounded-lg bg-slate-900 transition-colors cursor-pointer"
                 >
                   View All ({jobs.length})
                 </button>

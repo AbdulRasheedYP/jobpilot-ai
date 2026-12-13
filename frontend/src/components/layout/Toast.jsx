@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 
 export default function Toast({ toast }) {
   if (!toast?.message) return null;
@@ -16,20 +16,33 @@ export default function Toast({ toast }) {
     return String(msg);
   };
 
+  const variants = {
+    success: {
+      container: 'bg-emerald-950 text-white border-emerald-700',
+      icon: <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />,
+    },
+    error: {
+      container: 'bg-rose-950 text-white border-rose-700',
+      icon: <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />,
+    },
+    warning: {
+      container: 'bg-amber-950 text-white border-amber-700',
+      icon: <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />,
+    },
+    info: {
+      container: 'bg-slate-900 text-white border-slate-700',
+      icon: <Info className="w-4 h-4 text-emerald-400 shrink-0" />,
+    },
+  };
+
+  const active = variants[toast.type] || variants.info;
+
   return (
     <div
-      className={`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl shadow-2xl flex items-center space-x-3 border transition-all duration-300 ${
-        toast.type === 'success'
-          ? 'bg-emerald-900 text-white border-emerald-700'
-          : toast.type === 'error'
-          ? 'bg-rose-900 text-white border-rose-700'
-          : toast.type === 'warning'
-          ? 'bg-amber-900 text-white border-amber-700'
-          : 'bg-slate-900 text-white border-slate-700'
-      }`}
+      className={`fixed bottom-5 right-5 z-50 max-w-md px-4 py-3 rounded-xl shadow-2xl flex items-start gap-2.5 border animate-fadeIn ${active.container}`}
     >
-      <Activity className="w-5 h-5 animate-pulse text-emerald-400" />
-      <span className="text-sm font-medium">{renderMessage()}</span>
+      <div className="mt-0.5">{active.icon}</div>
+      <span className="text-xs sm:text-sm font-medium leading-snug">{renderMessage()}</span>
     </div>
   );
 }

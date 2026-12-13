@@ -164,8 +164,12 @@ export default function ProfileTab({
                   </div>
                   {item.badge && (
                     <span
-                      className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                        isSelected ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'
+                      className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                        isSelected
+                          ? 'bg-emerald-600 text-white'
+                          : item.badge === 'Empty' || item.badge === 'Required'
+                          ? 'bg-amber-50 text-amber-700'
+                          : 'bg-slate-100 text-slate-600'
                       }`}
                     >
                       {item.badge}
@@ -174,6 +178,19 @@ export default function ProfileTab({
                 </button>
               );
             })}
+
+            {setActiveTab && (
+              <div className="pt-2 mt-2 border-t border-slate-100 px-1.5 pb-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('agent')}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200 hover:border-emerald-200 text-[11px] font-semibold flex items-center justify-between transition-colors cursor-pointer"
+                >
+                  <span>Next: Step 2 Rules</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

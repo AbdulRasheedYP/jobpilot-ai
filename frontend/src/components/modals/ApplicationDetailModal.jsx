@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   Globe,
   Building,
@@ -22,10 +22,24 @@ export default function ApplicationDetailModal({
   copied,
   handleSubmitApplication,
 }) {
+  useEffect(() => {
+    if (!viewingApp) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setViewingApp(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [viewingApp, setViewingApp]);
+
   if (!viewingApp) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setViewingApp(null);
+      }}
+    >
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-3xl w-full flex flex-col max-h-[90vh] overflow-hidden">
         {/* Modal Header */}
         <div className="p-6 border-b border-slate-200 flex items-start justify-between bg-slate-50/50">

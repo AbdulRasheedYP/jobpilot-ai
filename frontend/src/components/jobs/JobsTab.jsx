@@ -26,19 +26,30 @@ export default function JobsTab({
   const [searchTerm, setSearchTerm] = useState('');
   const [remoteFilter, setRemoteFilter] = useState('all'); // 'all' | 'remote'
   const [hideApplied, setHideApplied] = useState(false);
+  const [strongOnly, setStrongOnly] = useState(false);
+  const [sortBy, setSortBy] = useState('score'); // 'score' | 'date'
 
   const filteredJobs = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return (jobs || []).filter((job) => {
+    const list = (jobs || []).filter((job) => {
       if (remoteFilter === 'remote' && !job.is_remote) return false;
       if (hideApplied && job.is_applied) return false;
+      if (strongOnly && (job.match_score || 0) < 80) return false;
       if (q) {
         const hay = `${job.title || ''} ${job.company_name || ''} ${job.location || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [jobs, searchTerm, remoteFilter, hideApplied]);
+    return [...list].sort((a, b) => {
+      if (sortBy === 'date') {
+        const ta = a.posted_at ? new Date(a.posted_at).getTime() : 0;
+        const tb = b.posted_at ? new Date(b.posted_at).getTime() : 0;
+        return tb - ta;
+      }
+      return (b.match_score || 0) - (a.match_score || 0);
+    });
+  }, [jobs, searchTerm, remoteFilter, hideApplied, strongOnly, sortBy]);
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
@@ -107,6 +118,17 @@ export default function JobsTab({
             </button>
             <button
               type="button"
+              onClick={() => setStrongOnly(!strongOnly)}
+              className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer transition-all ${
+                strongOnly
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              80%+ Strong Fit
+            </button>
+            <button
+              type="button"
               onClick={() => setHideApplied(!hideApplied)}
               className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer transition-all ${
                 hideApplied
@@ -115,6 +137,14 @@ export default function JobsTab({
               }`}
             >
               Hide Applied
+            </button>
+            <button
+              type="button"
+              onClick={() => setSortBy(sortBy === 'score' ? 'date' : 'score')}
+              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer transition-all"
+              title="Toggle job sort order"
+            >
+              Sort: {sortBy === 'score' ? 'Best Match' : 'Newest'}
             </button>
           </div>
         </div>
@@ -297,6 +327,7 @@ export default function JobsTab({
                 setSearchTerm('');
                 setRemoteFilter('all');
                 setHideApplied(false);
+                setStrongOnly(false);
               }}
               className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg cursor-pointer"
             >

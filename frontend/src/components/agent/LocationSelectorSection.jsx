@@ -32,25 +32,32 @@ export default function LocationSelectorSection({
       </div>
 
       <div
-        className={`flex flex-wrap gap-1.5 min-h-[36px] p-2 rounded-xl border transition-all ${
+        className={`flex flex-wrap gap-1.5 min-h-[42px] p-2.5 rounded-xl border transition-all ${
           error ? 'border-rose-400 bg-rose-50/20 shadow-xs' : 'border-slate-200 bg-slate-50'
         }`}
       >
-        {(targetCountries || []).map((loc) => (
-          <span
-            key={loc}
-            className="bg-white border border-slate-200 text-slate-800 font-medium px-2.5 py-1 rounded-lg text-xs flex items-center gap-1.5 shadow-2xs"
-          >
-            <span>{loc}</span>
-            <button
-              type="button"
-              onClick={() => onRemoveLocation(loc)}
-              className="text-slate-400 hover:text-rose-600 cursor-pointer"
+        {(targetCountries || []).length > 0 ? (
+          (targetCountries || []).map((loc) => (
+            <span
+              key={loc}
+              className="bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold px-2.5 py-1 rounded-lg text-xs flex items-center gap-1.5 shadow-2xs"
             >
-              <X className="w-3 h-3" />
-            </button>
+              <span>{loc}</span>
+              <button
+                type="button"
+                onClick={() => onRemoveLocation(loc)}
+                className="text-emerald-500 hover:text-rose-600 cursor-pointer"
+                title={`Remove ${loc}`}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          ))
+        ) : (
+          <span className="text-[11px] text-slate-400 italic py-0.5 px-1">
+            No locations selected yet. Click a quick chip below or type a city/country.
           </span>
-        ))}
+        )}
       </div>
 
       {error && (
