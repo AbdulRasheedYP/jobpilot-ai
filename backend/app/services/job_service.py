@@ -1,5 +1,6 @@
 import uuid
 import math
+import hashlib
 import logging
 from typing import Optional, List, Dict, Any, Tuple
 from sqlalchemy.orm import Session, joinedload
@@ -161,6 +162,17 @@ def get_or_create_company(db: Session, name: str) -> Company:
     return company
 
 
+def _normalize_external_id(raw_id: Any, fallback_url: str) -> str:
+    """Ensure external_id is deterministic and fits within VARCHAR(255) on PostgreSQL."""
+    raw = str(raw_id or "").strip()
+    if not raw:
+        return hashlib.sha256((fallback_url or "").encode("utf-8")).hexdigest()[:64]
+    if len(raw) <= 255:
+        return raw
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+    return f"{raw[:225]}_{digest}"
+
+
 def upsert_jobs_batch(
     db: Session,
     fetched_items: List[Tuple[JobSource, Any]],
@@ -169,7 +181,7 @@ def upsert_jobs_batch(
     Validate, deduplicate in memory, and batch-upsert fetched jobs in a single transaction.
     Eliminates N+1 company/job queries and prevents duplicate-URL conflicts across concurrent APIs.
     """
-    unique_items: List[Tuple[JobSource, Any, str]] = []
+    unique_items: List[Tuple[JobSource, Any, str, str]] = []
     seen_canon = set()
     seen_src_ext = set()
     skipped_count = 0
@@ -180,23 +192,24 @@ def upsert_jobs_batch(
             continue
 
         canon_url = payload.canonical_url or normalize_url(payload.application_url)
-        src_ext_key = (source.id, payload.external_id)
+        safe_ext_id = _normalize_external_id(payload.external_id, canon_url)
+        src_ext_key = (source.id, safe_ext_id)
         if canon_url in seen_canon or src_ext_key in seen_src_ext:
             continue
 
         seen_canon.add(canon_url)
         seen_src_ext.add(src_ext_key)
-        unique_items.append((source, payload, canon_url))
+        unique_items.append((source, payload, canon_url, safe_ext_id))
 
     if not unique_items:
         return 0, 0, skipped_count, []
 
-    canon_urls = [c for _, _, c in unique_items]
+    canon_urls = [c for _, _, c, _ in unique_items]
     existing_jobs = db.query(Job).filter(Job.canonical_url.in_(canon_urls)).all()
     by_canon = {j.canonical_url: j for j in existing_jobs}
 
     # Resolve companies via in-session cache
-    company_names = {p.company_name.strip() for _, p, _ in unique_items if p.company_name}
+    company_names = {(p.company_name or "Unknown Company").strip()[:255] for _, p, _, _ in unique_items}
     existing_companies = db.query(Company).filter(Company.name.in_(list(company_names))).all() if company_names else []
     company_cache = {c.name: c for c in existing_companies}
 
@@ -204,16 +217,16 @@ def upsert_jobs_batch(
     updated_count = 0
     touched_jobs: List[Job] = []
 
-    for source, p, canon_url in unique_items:
+    for source, p, canon_url, safe_ext_id in unique_items:
         existing = by_canon.get(canon_url)
         if not existing:
             existing = (
                 db.query(Job)
-                .filter((Job.source_id == source.id) & (Job.external_id == p.external_id))
+                .filter((Job.source_id == source.id) & (Job.external_id == safe_ext_id))
                 .first()
             )
 
-        clean_company = (p.company_name or "Unknown Company").strip()
+        clean_company = (p.company_name or "Unknown Company").strip()[:255]
         company = company_cache.get(clean_company)
         if not company:
             company = Company(id=uuid.uuid4(), name=clean_company)
@@ -221,10 +234,16 @@ def upsert_jobs_batch(
             db.flush()
             company_cache[clean_company] = company
 
+        safe_title = (p.title or "Role").strip()[:255]
+        safe_location = (p.location or "Remote").strip()[:255]
+        safe_emp_type = str(p.employment_type).strip()[:50] if p.employment_type else None
+        safe_exp_level = str(p.experience_level).strip()[:50] if p.experience_level else None
+        safe_currency = str(p.currency).strip()[:10] if p.currency else None
+
         if existing:
-            existing.title = p.title
+            existing.title = safe_title
             existing.description = p.description
-            existing.location = p.location
+            existing.location = safe_location
             existing.is_remote = p.is_remote
             existing.skills_required = p.skills_required or existing.skills_required
             existing.is_active = True
@@ -238,19 +257,19 @@ def upsert_jobs_batch(
             new_job = Job(
                 id=uuid.uuid4(),
                 source_id=source.id,
-                external_id=p.external_id,
+                external_id=safe_ext_id,
                 company_id=company.id,
                 company_name=company.name,
-                title=p.title,
+                title=safe_title,
                 description=p.description,
                 raw_payload=p.raw_payload,
-                location=p.location,
+                location=safe_location,
                 is_remote=p.is_remote,
-                employment_type=p.employment_type,
-                experience_level=p.experience_level,
+                employment_type=safe_emp_type,
+                experience_level=safe_exp_level,
                 salary_min=p.salary_min,
                 salary_max=p.salary_max,
-                currency=p.currency,
+                currency=safe_currency,
                 skills_required=p.skills_required,
                 application_url=p.application_url,
                 canonical_url=canon_url,

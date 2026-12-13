@@ -258,13 +258,23 @@ def create_agent_run(db: Session, user: UserProfile) -> AgentRun:
 
 
 def _fail_run(db: Session, run: AgentRun, message: str, stage: str = "INIT") -> None:
-    """Mark an agent run FAILED cleanly using the persisted error_summary column."""
-    run.status = AgentRunStatus.FAILED
-    run.error_summary = message
-    run.finished_at = datetime.now(timezone.utc)
-    db.commit()
-    db.refresh(run)
-    log_event(db, run.id, stage, "RUN_FAILED", message)
+    """Mark an agent run FAILED cleanly, rolling back any failed transaction first."""
+    run_id = getattr(run, "id", None)
+    try:
+        db.rollback()
+    except Exception:
+        pass
+    try:
+        target = db.query(AgentRun).filter(AgentRun.id == run_id).first() if run_id else run
+        if target:
+            target.status = AgentRunStatus.FAILED
+            target.error_summary = (message or "Agent run failed")[:1000]
+            target.finished_at = datetime.now(timezone.utc)
+            db.commit()
+            db.refresh(target)
+            log_event(db, target.id, stage, "RUN_FAILED", (message or "Agent run failed")[:1000])
+    except Exception as fail_err:
+        logger.error("Failed persisting FAILED status for run %s: %s", run_id, fail_err)
 
 
 async def _run_discovery_stage(
@@ -553,6 +563,13 @@ async def _execute_cycle_background(
         )
     except Exception as exc:
         logger.error("Background agent execution error [run_id=%s]: %s", run_id, exc)
+        try:
+            bg_db.rollback()
+            run = bg_db.query(AgentRun).filter(AgentRun.id == run_id).first()
+            if run and run.status == AgentRunStatus.RUNNING:
+                _fail_run(bg_db, run, f"Background execution error: {exc}", stage="ERROR")
+        except Exception:
+            pass
     finally:
         bg_db.close()
 

@@ -179,3 +179,55 @@ def test_location_aliases_for_kerala_and_indian_cities():
     assert _location_matches(["kochi"], "Ernakulam, Keralam, India".lower()) is True
     assert _location_matches(["bangalore, india"], "Bengaluru, Karnataka, India".lower()) is True
     assert _location_matches(["kochi, kerala"], "Berlin, Germany".lower()) is False
+
+
+def test_long_external_id_clamping_and_fail_run_rollback(db_session):
+    import uuid as _uuid
+    from unittest.mock import MagicMock
+    from backend.app.models.job import Job, JobSource
+    from backend.app.models.agent_event import AgentRun
+    from backend.app.adapters.sources.base import JobPayload
+    from backend.app.services.job_service import _normalize_external_id, upsert_jobs_batch
+    from backend.app.services.agent_service import _fail_run
+
+    very_long_id = "A" * 400
+    safe_id = _normalize_external_id(very_long_id, "https://example.com/job/1")
+    assert len(safe_id) <= 255
+    assert safe_id == _normalize_external_id(very_long_id, "https://example.com/job/1")
+
+    src = JobSource(
+        id=_uuid.uuid4(),
+        name="JSearch Long ID",
+        code="jsearch_long_id_test",
+        adapter_class="JSearchAdapter",
+        is_enabled=True,
+    )
+    db_session.add(src)
+    db_session.commit()
+
+    payload = JobPayload(
+        external_id=very_long_id,
+        title="X" * 320,
+        company_name="C" * 300,
+        description="Python backend",
+        location="L" * 300,
+        is_remote=True,
+        application_url="https://careers.techcorp.io/jobs/long-job-1",
+        canonical_url="https://careers.techcorp.io/jobs/long-job-1",
+    )
+    new_cnt, _, _, touched = upsert_jobs_batch(db=db_session, fetched_items=[(src, payload)])
+    assert new_cnt == 1
+    stored = db_session.query(Job).filter(Job.id == touched[0]).first()
+    assert len(stored.external_id) <= 255
+    assert len(stored.title) <= 255
+    assert len(stored.company_name) <= 255
+    assert len(stored.location) <= 255
+
+    # Verify _fail_run always rolls back before marking FAILED
+    fake_run = AgentRun(id=_uuid.uuid4(), user_profile_id=_uuid.uuid4(), status=AgentRunStatus.RUNNING)
+    mock_db = MagicMock()
+    mock_db.query.return_value.filter.return_value.first.return_value = fake_run
+    _fail_run(mock_db, fake_run, "Simulated DB failure", stage="DISCOVERY")
+    mock_db.rollback.assert_called_once()
+    assert fake_run.status == AgentRunStatus.FAILED
+    assert fake_run.error_summary == "Simulated DB failure"
