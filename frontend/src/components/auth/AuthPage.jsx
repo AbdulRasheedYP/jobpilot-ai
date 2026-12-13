@@ -163,10 +163,7 @@ export default function AuthPage({ onAuthSuccess }) {
       }
 
       if (mode === 'register') {
-        if (password !== confirmPassword) {
-          throw new Error('Passwords do not match.');
-        }
-        const resData = await registerUser(fullName, email, password);
+        const resData = await registerUser(fullName, email, password, confirmPassword);
         if (resData?.requires_verification || !resData?.access_token) {
           setCooldown(authConfig.otp_resend_cooldown_seconds || 60);
           setInfoMsg(`Code sent to ${email.trim().toLowerCase()}.`);
@@ -202,10 +199,7 @@ export default function AuthPage({ onAuthSuccess }) {
         if (otp.length !== 6) {
           throw new Error('Enter the 6-digit reset code.');
         }
-        if (password !== confirmPassword) {
-          throw new Error('Passwords do not match.');
-        }
-        await resetPasswordWithOTP(email, otp, password);
+        await resetPasswordWithOTP(email, otp, password, confirmPassword);
         setMode('login');
         setOtp('');
         setPassword('');

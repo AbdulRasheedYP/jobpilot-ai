@@ -1,7 +1,7 @@
 import re
 import uuid
 from typing import Literal, Optional
-from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
+from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator, model_validator
 
 DISPOSABLE_EMAIL_DOMAINS = {
     "mailinator.com",
@@ -51,8 +51,8 @@ def validate_strict_email(email: EmailStr) -> str:
 
     if domain in {"gmail.com", "googlemail.com"}:
         base_local = local.split("+", 1)[0]
-        if len(base_local) < 6 or len(base_local) > 30:
-            raise ValueError("Gmail usernames must be between 6 and 30 characters long.")
+        if not base_local or len(base_local) > 30:
+            raise ValueError("Please enter a valid Gmail address.")
         if base_local.startswith(".") or base_local.endswith(".") or ".." in base_local:
             raise ValueError("Invalid Gmail address format (check dots in username).")
         if not re.fullmatch(r"[a-z0-9.]+", base_local):
@@ -89,6 +89,7 @@ class RegisterRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=150)
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=128)
+    confirm_password: str = Field(..., min_length=8, max_length=128)
 
     @field_validator("full_name")
     @classmethod
@@ -104,6 +105,12 @@ class RegisterRequest(BaseModel):
     @classmethod
     def check_password(cls, v: str) -> str:
         return validate_strong_password(v)
+
+    @model_validator(mode="after")
+    def verify_passwords_match(self):
+        if self.password != self.confirm_password:
+            raise ValueError("Passwords do not match.")
+        return self
 
 
 class LoginRequest(BaseModel):
@@ -141,11 +148,18 @@ class UserOut(BaseModel):
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(..., min_length=1, max_length=128)
     new_password: str = Field(..., min_length=8, max_length=128)
+    confirm_password: str = Field(..., min_length=8, max_length=128)
 
     @field_validator("new_password")
     @classmethod
     def check_new_password(cls, v: str) -> str:
         return validate_strong_password(v)
+
+    @model_validator(mode="after")
+    def verify_passwords_match(self):
+        if self.new_password != self.confirm_password:
+            raise ValueError("New password and confirmation do not match.")
+        return self
 
 
 class OTPPurposeRequest(BaseModel):
@@ -189,6 +203,7 @@ class ResetPasswordRequest(BaseModel):
     email: EmailStr
     otp: str = Field(..., min_length=6, max_length=6)
     new_password: str = Field(..., min_length=8, max_length=128)
+    confirm_password: str = Field(..., min_length=8, max_length=128)
 
     @field_validator("email")
     @classmethod
@@ -207,6 +222,12 @@ class ResetPasswordRequest(BaseModel):
     @classmethod
     def check_new_password(cls, v: str) -> str:
         return validate_strong_password(v)
+
+    @model_validator(mode="after")
+    def verify_passwords_match(self):
+        if self.new_password != self.confirm_password:
+            raise ValueError("New password and confirmation do not match.")
+        return self
 
 
 class GoogleLoginRequest(BaseModel):

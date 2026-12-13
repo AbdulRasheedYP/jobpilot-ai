@@ -34,15 +34,27 @@ async def test_strong_password_validation_on_register(async_client: AsyncClient)
                 "full_name": "Candidate Test",
                 "email": f"weak{idx}@example.com",
                 "password": pw,
+                "confirm_password": pw,
             },
         )
         assert resp.status_code == 422, f"Expected 422 for weak password {pw}"
+
+    # Confirm password mismatch rejected by backend Pydantic model_validator
+    mismatch = await async_client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Candidate Test",
+            "email": "mismatch@example.com",
+            "password": "StrongPass123!",
+            "confirm_password": "DifferentPass123!",
+        },
+    )
+    assert mismatch.status_code == 422
 
 
 @pytest.mark.asyncio
 async def test_strict_gmail_and_disposable_email_validation(async_client: AsyncClient):
     invalid_emails = [
-        "ab@gmail.com",            # Gmail username < 6 chars
         "foo..bar@gmail.com",      # Double dot in Gmail
         ".leading@gmail.com",      # Leading dot in Gmail
         "user@gmial.com",          # Common Gmail typo
@@ -55,9 +67,22 @@ async def test_strict_gmail_and_disposable_email_validation(async_client: AsyncC
                 "full_name": "Candidate Test",
                 "email": bad_email,
                 "password": "StrongPass123!",
+                "confirm_password": "StrongPass123!",
             },
         )
         assert resp.status_code == 422, f"Expected 422 for invalid email {bad_email}"
+
+    # Short 3-letter Gmail addresses are allowed cleanly
+    short_ok = await async_client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Raj Kumar",
+            "email": "raj@gmail.com",
+            "password": "StrongPass123!",
+            "confirm_password": "StrongPass123!",
+        },
+    )
+    assert short_ok.status_code == 201
 
 
 @pytest.mark.asyncio
@@ -93,6 +118,7 @@ async def test_email_otp_verify_resend_cooldown_and_attempt_limit(
                 "full_name": "Arjun Nair",
                 "email": "arjun@example.com",
                 "password": "StrongPass123!",
+                "confirm_password": "StrongPass123!",
             },
         )
         assert reg_resp.status_code == 201
@@ -192,6 +218,7 @@ async def test_forgot_and_reset_password_flow(
             "email": test_user.email,
             "otp": captured["otp"],
             "new_password": "BrandNewPass99!",
+            "confirm_password": "BrandNewPass99!",
         },
     )
     assert reset_resp.status_code == 200

@@ -37,13 +37,9 @@ export default function SecuritySection({ user, onChangePassword, onEmailVerifie
   const handleSubmitPassword = async (e) => {
     e.preventDefault();
     if (!onChangePassword) return;
-    if (newPassword !== confirmPassword) {
-      if (showToast) showToast('New password and confirmation do not match.', 'error');
-      return;
-    }
 
     setSaving(true);
-    const ok = await onChangePassword(currentPassword, newPassword);
+    const ok = await onChangePassword(currentPassword, newPassword, confirmPassword);
     setSaving(false);
     if (ok) {
       setCurrentPassword('');

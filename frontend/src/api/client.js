@@ -79,10 +79,10 @@ export const loginUser = async (email, password) => {
   return data;
 };
 
-export const registerUser = async (fullName, email, password) => {
+export const registerUser = async (fullName, email, password, confirmPassword) => {
   const data = await postAuthJson(
     '/auth/register',
-    { full_name: fullName, email, password },
+    { full_name: fullName, email, password, confirm_password: confirmPassword },
     'Registration failed'
   );
   if (data.access_token) {
@@ -118,10 +118,10 @@ export const verifyEmailOTP = async (email, otp) => {
 export const forgotPasswordOTP = async (email) =>
   postAuthJson('/auth/forgot-password', { email }, 'Failed to request password reset');
 
-export const resetPasswordWithOTP = async (email, otp, newPassword) =>
+export const resetPasswordWithOTP = async (email, otp, newPassword, confirmPassword) =>
   postAuthJson(
     '/auth/reset-password',
-    { email, otp, new_password: newPassword },
+    { email, otp, new_password: newPassword, confirm_password: confirmPassword },
     'Failed to reset password'
   );
 

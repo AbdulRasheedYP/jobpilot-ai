@@ -766,13 +766,14 @@ export function useJobPilotWorkspace(showToast) {
     setTimeout(() => setCopied(false), 2500);
   };
 
-  const handleChangePassword = async (currentPassword, newPassword) => {
+  const handleChangePassword = async (currentPassword, newPassword, confirmPassword) => {
     try {
       const res = await authFetch('/auth/change-password', {
         method: 'POST',
         body: JSON.stringify({
           current_password: currentPassword,
           new_password: newPassword,
+          confirm_password: confirmPassword,
         }),
       });
       const data = await res?.json().catch(() => ({}));

@@ -118,7 +118,11 @@ async def test_change_password_success_and_wrong_current(async_client: AsyncClie
     bad_resp = await async_client.post(
         "/api/v1/auth/change-password",
         headers=auth_headers,
-        json={"current_password": "WrongPassword!", "new_password": "NewPassword123!"},
+        json={
+            "current_password": "WrongPassword!",
+            "new_password": "NewPassword123!",
+            "confirm_password": "NewPassword123!",
+        },
     )
     assert bad_resp.status_code == 400
 
@@ -126,7 +130,11 @@ async def test_change_password_success_and_wrong_current(async_client: AsyncClie
     ok_resp = await async_client.post(
         "/api/v1/auth/change-password",
         headers=auth_headers,
-        json={"current_password": "ValidPass123!", "new_password": "NewPassword123!"},
+        json={
+            "current_password": "ValidPass123!",
+            "new_password": "NewPassword123!",
+            "confirm_password": "NewPassword123!",
+        },
     )
     assert ok_resp.status_code == 200
 

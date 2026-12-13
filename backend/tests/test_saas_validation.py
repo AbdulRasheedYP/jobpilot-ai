@@ -25,6 +25,7 @@ async def test_saas_multi_user_registration_and_isolation(async_client: AsyncCli
             "full_name": "Alice Developer",
             "email": "alice@saas-test.com",
             "password": "AlicePassword123!",
+            "confirm_password": "AlicePassword123!",
         },
     )
     assert reg_a.status_code == 201
@@ -38,6 +39,7 @@ async def test_saas_multi_user_registration_and_isolation(async_client: AsyncCli
             "full_name": "Alice Clone",
             "email": "ALICE@saas-test.com",
             "password": "AlicePassword123!",
+            "confirm_password": "AlicePassword123!",
         },
     )
     assert dup_a.status_code == 409
@@ -49,6 +51,7 @@ async def test_saas_multi_user_registration_and_isolation(async_client: AsyncCli
             "full_name": "Bob Analyst",
             "email": "bob@saas-test.com",
             "password": "BobPassword123!",
+            "confirm_password": "BobPassword123!",
         },
     )
     assert reg_b.status_code == 201
