@@ -47,6 +47,7 @@ def create_app_engine():
                 pool_pre_ping=True,
                 pool_size=10,
                 max_overflow=20,
+                connect_args={"connect_timeout": 15},
             )
             # Quick connectivity verification
             with pg_engine.connect() as conn:

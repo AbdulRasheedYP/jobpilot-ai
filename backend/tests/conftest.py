@@ -1,7 +1,12 @@
+import os
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+
+# Force in-memory SQLite during test runs before importing database.py (which reads .env)
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+
 from backend.app.core.database import Base, get_db
 from backend.app.main import app
 

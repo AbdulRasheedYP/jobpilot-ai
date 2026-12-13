@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = "./storage/uploads"
     RESUME_STORAGE_DIR: str = "./storage/resumes"
 
+    # External Job Search APIs (Loaded strictly from .env / Environment Variables)
+    JSEARCH_RAPIDAPI_KEY: str = ""
+    SERPAPI_API_KEY: str = ""
+    ADZUNA_APP_ID: str = ""
+    ADZUNA_APP_KEY: str = ""
+    ADZUNA_COUNTRY: str = "in"
+
     @field_validator("ALLOWED_CORS_ORIGINS", mode="after")
     @classmethod
     def parse_cors_origins(cls, v: Union[str, List[str]]) -> List[str]:

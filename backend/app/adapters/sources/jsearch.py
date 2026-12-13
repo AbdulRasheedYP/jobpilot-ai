@@ -1,0 +1,139 @@
+import logging
+from datetime import datetime, timezone
+from typing import Optional, List, Dict, Any
+import httpx
+from backend.app.core.config import settings
+from backend.app.adapters.sources.base import (
+    JobSourceAdapter,
+    JobPayload,
+    normalize_url,
+    is_valid_external_job_url,
+    resolve_country_code,
+)
+
+logger = logging.getLogger(__name__)
+
+
+def _map_jsearch_date_posted(days: Optional[int]) -> str:
+    if not days or days <= 0:
+        return "all"
+    if days <= 1:
+        return "today"
+    if days <= 3:
+        return "3days"
+    if days <= 7:
+        return "week"
+    return "month"
+
+
+class JSearchAdapter(JobSourceAdapter):
+    """
+    Adapter for OpenWeb Ninja JSearch API (RapidAPI).
+    Aggregates real-time jobs from LinkedIn, Indeed, Glassdoor & Google for Jobs
+    across India and global markets with verified employer apply URLs.
+    """
+
+    BASE_URL = "https://jsearch.p.rapidapi.com/search"
+
+    def __init__(self, config: Optional[Dict[str, Any]] = None):
+        cfg = config or {}
+        self.api_key = cfg.get("api_key") or settings.JSEARCH_RAPIDAPI_KEY
+
+    @property
+    def source_code(self) -> str:
+        return "jsearch"
+
+    async def fetch_jobs(
+        self,
+        search_term: str = "Python Developer",
+        location: Optional[str] = None,
+        page: int = 1,
+        posted_within_days: Optional[int] = None,
+        remote_only: bool = False,
+    ) -> List[JobPayload]:
+        if not self.api_key:
+            logger.info("JSEARCH_RAPIDAPI_KEY not configured; skipping JSearch fetch.")
+            return []
+
+        loc_clean = (location or "").strip()
+        is_remote_loc = loc_clean.lower() in ("remote", "worldwide", "anywhere", "all", "")
+        query_str = search_term.strip() if is_remote_loc else f"{search_term.strip()} in {loc_clean}"
+
+        params: Dict[str, Any] = {
+            "query": query_str,
+            "page": str(page),
+            "num_pages": "1",
+            "country": resolve_country_code(loc_clean, default="in"),
+            "date_posted": _map_jsearch_date_posted(posted_within_days),
+        }
+        if remote_only or loc_clean.lower() == "remote":
+            params["work_from_home"] = "true"
+
+        headers = {
+            "X-RapidAPI-Key": self.api_key,
+            "X-RapidAPI-Host": "jsearch.p.rapidapi.com",
+        }
+
+        jobs: List[JobPayload] = []
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                response = await client.get(self.BASE_URL, params=params, headers=headers)
+                if response.status_code != 200:
+                    logger.warning(f"JSearch API returned HTTP {response.status_code}: {response.text[:200]}")
+                    return []
+
+                data = response.json()
+                for item in data.get("data", []) or []:
+                    title = str(item.get("job_title") or "").strip()
+                    job_url = str(item.get("job_apply_link") or "").strip()
+                    if not title or not is_valid_external_job_url(job_url):
+                        continue
+
+                    city = item.get("job_city") or ""
+                    state = item.get("job_state") or ""
+                    country = item.get("job_country") or ""
+                    loc_parts = [p for p in (city, state, country) if p]
+                    job_location = ", ".join(loc_parts) if loc_parts else (loc_clean or "Remote")
+                    is_remote = bool(item.get("job_is_remote", False))
+
+                    posted_at = None
+                    if item.get("job_posted_at_datetime_utc"):
+                        try:
+                            posted_at = datetime.fromisoformat(
+                                str(item["job_posted_at_datetime_utc"]).replace("Z", "+00:00")
+                            )
+                        except Exception:
+                            pass
+
+                    sal_min = item.get("job_min_salary")
+                    sal_max = item.get("job_max_salary")
+                    skills = item.get("job_required_skills") or []
+                    if not isinstance(skills, list):
+                        skills = []
+
+                    jobs.append(
+                        JobPayload(
+                            external_id=str(item.get("job_id") or hash(job_url)),
+                            title=title,
+                            company_name=str(item.get("employer_name") or "Unknown Company").strip(),
+                            description=str(item.get("job_description") or f"{title} listing").strip(),
+                            location="Remote" if (is_remote and not loc_parts) else job_location,
+                            is_remote=is_remote,
+                            application_url=job_url,
+                            canonical_url=normalize_url(job_url),
+                            employment_type=str(item.get("job_employment_type") or "Full-time"),
+                            salary_min=int(sal_min) if isinstance(sal_min, (int, float)) and sal_min > 0 else None,
+                            salary_max=int(sal_max) if isinstance(sal_max, (int, float)) and sal_max > 0 else None,
+                            currency=str(item.get("job_salary_currency") or "INR"),
+                            skills_required=[str(s) for s in skills if s],
+                            posted_at=posted_at,
+                            raw_payload={
+                                "publisher": item.get("job_publisher"),
+                                "highlights": item.get("job_highlights"),
+                            },
+                        )
+                    )
+        except Exception as e:
+            logger.error(f"Error fetching jobs from JSearch API: {e}")
+
+        return jobs

@@ -46,6 +46,57 @@ def is_valid_external_job_url(url: str) -> bool:
     return True
 
 
+COUNTRY_ISO_MAP = {
+    "india": "in",
+    "kochi": "in",
+    "kerala": "in",
+    "trivandrum": "in",
+    "calicut": "in",
+    "thrissur": "in",
+    "bangalore": "in",
+    "bengaluru": "in",
+    "hyderabad": "in",
+    "chennai": "in",
+    "mumbai": "in",
+    "pune": "in",
+    "delhi": "in",
+    "noida": "in",
+    "gurgaon": "in",
+    "gurugram": "in",
+    "coimbatore": "in",
+    "uae": "ae",
+    "dubai": "ae",
+    "abu dhabi": "ae",
+    "united arab emirates": "ae",
+    "uk": "gb",
+    "united kingdom": "gb",
+    "london": "gb",
+    "manchester": "gb",
+    "usa": "us",
+    "united states": "us",
+    "new york": "us",
+    "california": "us",
+    "canada": "ca",
+    "toronto": "ca",
+    "australia": "au",
+    "sydney": "au",
+    "singapore": "sg",
+    "germany": "de",
+    "berlin": "de",
+}
+
+
+def resolve_country_code(location: Optional[str], default: str = "in") -> str:
+    """Resolve two-letter ISO country code from a location keyword."""
+    if not location:
+        return default
+    loc_lower = location.lower()
+    for key, code in COUNTRY_ISO_MAP.items():
+        if key in loc_lower:
+            return code
+    return default
+
+
 def matches_search_query(content_to_match: str, search_term: str) -> bool:
     """Check whether a job text matches a search role/query with sensible keyword precision."""
     if not search_term or not search_term.strip():
@@ -123,6 +174,8 @@ class JobSourceAdapter(ABC):
         search_term: str,
         location: Optional[str] = None,
         page: int = 1,
+        posted_within_days: Optional[int] = None,
+        remote_only: bool = False,
     ) -> List[JobPayload]:
         """Fetch and normalize jobs from the external source."""
         pass

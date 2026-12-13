@@ -87,8 +87,84 @@ def test_adapter_registry():
     arbeitnow = get_source_adapter("arbeitnow")
     assert isinstance(arbeitnow, ArbeitnowAdapter)
 
+    jsearch = get_source_adapter("jsearch")
+    assert jsearch.source_code == "jsearch"
+
+    serpapi = get_source_adapter("serpapi")
+    assert serpapi.source_code == "serpapi"
+
     mock_portal = get_source_adapter("mock_portal")
     assert isinstance(mock_portal, MockPortalAdapter)
 
     with pytest.raises(ValueError):
         get_source_adapter("unsupported_source_xyz")
+
+
+@pytest.mark.asyncio
+async def test_jsearch_adapter_mocked():
+    from unittest.mock import MagicMock
+    adapter = get_source_adapter("jsearch", config={"api_key": "test-rapid-key"})
+    mock_payload = {
+        "data": [
+            {
+                "job_id": "js-101",
+                "job_title": "Python Backend Developer",
+                "employer_name": "Kochi Tech Pvt Ltd",
+                "job_description": "Build FastAPI services in Kochi.",
+                "job_apply_link": "https://careers.kochitech.in/jobs/python-dev",
+                "job_city": "Kochi",
+                "job_state": "Kerala",
+                "job_country": "IN",
+                "job_is_remote": False,
+                "job_employment_type": "FULLTIME",
+                "job_posted_at_datetime_utc": "2026-12-12T10:00:00Z",
+                "job_required_skills": ["Python", "FastAPI", "PostgreSQL"],
+            }
+        ]
+    }
+    with patch("httpx.AsyncClient.get", new_callable=AsyncMock) as mock_get:
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = mock_payload
+        mock_get.return_value = resp
+
+        jobs = await adapter.fetch_jobs(
+            search_term="Python Backend Developer",
+            location="Kochi",
+            posted_within_days=7,
+            remote_only=False,
+        )
+        assert len(jobs) == 1
+        assert jobs[0].company_name == "Kochi Tech Pvt Ltd"
+        assert "Kochi" in jobs[0].location
+        assert jobs[0].application_url == "https://careers.kochitech.in/jobs/python-dev"
+
+
+@pytest.mark.asyncio
+async def test_serpapi_adapter_mocked():
+    from unittest.mock import MagicMock
+    adapter = get_source_adapter("serpapi", config={"api_key": "test-serp-key"})
+    mock_payload = {
+        "jobs_results": [
+            {
+                "job_id": "serp-202",
+                "title": "Data Analyst",
+                "company_name": "InfoPark Analytics",
+                "location": "Kochi, Kerala, India",
+                "description": "SQL, Power BI, Python data analysis.",
+                "apply_options": [{"title": "Apply on Company Site", "link": "https://infoparkanalytics.in/careers/data-analyst"}],
+                "detected_extensions": {"posted_at": "2 days ago", "schedule_type": "Full-time", "work_from_home": False},
+            }
+        ]
+    }
+    with patch("httpx.AsyncClient.get", new_callable=AsyncMock) as mock_get:
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = mock_payload
+        mock_get.return_value = resp
+
+        jobs = await adapter.fetch_jobs(search_term="Data Analyst", location="Kochi", posted_within_days=7)
+        assert len(jobs) == 1
+        assert jobs[0].title == "Data Analyst"
+        assert jobs[0].application_url == "https://infoparkanalytics.in/careers/data-analyst"
+        assert jobs[0].posted_at is not None

@@ -69,12 +69,10 @@ export default function App() {
   const [prefForm, setPrefForm] = useState({
     target_roles: [],
     target_countries: [],
-    work_modes: [],
-    min_match_score: 70,
-    posted_within_days: null,
-    min_salary: '',
-    max_salary: '',
-    currency: 'INR',
+    work_modes: ['remote', 'onsite'],
+    experience_levels: ['fresher', 'junior'],
+    min_match_score: 65,
+    posted_within_days: 7,
   });
 
   const [savingProfile, setSavingProfile] = useState(false);
@@ -92,12 +90,11 @@ export default function App() {
     roles: [],
     skills: [],
     locations: [],
-    work_modes: ['remote', 'hybrid', 'onsite'],
+    work_modes: ['remote', 'onsite'],
     date_freshness: [
-      { days: 1, label: 'Today (Past 24 Hours)' },
+      { days: 1, label: 'Today (24 Hours)' },
       { days: 3, label: 'Past 3 Days' },
       { days: 7, label: 'Past 7 Days (Recommended)' },
-      { days: 14, label: 'Past 14 Days' },
       { days: 30, label: 'Past 30 Days' },
     ],
   });
@@ -141,12 +138,10 @@ export default function App() {
     setPrefForm({
       target_roles: [],
       target_countries: [],
-      work_modes: [],
-      min_match_score: 70,
-      posted_within_days: null,
-      min_salary: '',
-      max_salary: '',
-      currency: 'INR',
+      work_modes: ['remote', 'onsite'],
+      experience_levels: ['fresher', 'junior'],
+      min_match_score: 65,
+      posted_within_days: 7,
     });
   };
 
@@ -359,12 +354,10 @@ export default function App() {
         setPrefForm({
           target_roles: Array.isArray(data?.target_roles) ? data.target_roles : [],
           target_countries: Array.isArray(data?.target_countries) ? data.target_countries : [],
-          work_modes: Array.isArray(data?.work_modes) ? data.work_modes : [],
-          min_match_score: data?.min_match_score != null ? data.min_match_score : 70,
-          posted_within_days: data?.posted_within_days != null ? data.posted_within_days : null,
-          min_salary: data?.min_salary != null ? data.min_salary : '',
-          max_salary: data?.max_salary != null ? data.max_salary : '',
-          currency: data?.currency || 'INR',
+          work_modes: Array.isArray(data?.work_modes) && data.work_modes.length ? data.work_modes : ['remote', 'onsite'],
+          experience_levels: Array.isArray(data?.experience_levels) && data.experience_levels.length ? data.experience_levels : ['fresher', 'junior'],
+          min_match_score: data?.min_match_score != null ? data.min_match_score : 65,
+          posted_within_days: data?.posted_within_days != null ? data.posted_within_days : 7,
         });
       }
     } catch (e) {
@@ -487,17 +480,11 @@ export default function App() {
       return false;
     }
     if (!prefForm.work_modes || prefForm.work_modes.length === 0) {
-      showToast('Allowed Work Modes are required! Please select at least one mode.', 'warning');
+      showToast('Work Mode is required! Please select All, Remote Only, or On-site.', 'warning');
       return false;
     }
-    if (
-      prefForm.min_salary !== '' &&
-      prefForm.min_salary !== null &&
-      prefForm.max_salary !== '' &&
-      prefForm.max_salary !== null &&
-      Number(prefForm.max_salary) < Number(prefForm.min_salary)
-    ) {
-      showToast('Target salary cannot be lower than minimum salary.', 'warning');
+    if (!prefForm.experience_levels || prefForm.experience_levels.length === 0) {
+      showToast('Experience Level is required! Please select at least one level.', 'warning');
       return false;
     }
 
@@ -508,17 +495,15 @@ export default function App() {
         body: JSON.stringify({
           target_roles: cleanRoles,
           target_countries: cleanLocations,
-          work_modes: prefForm.work_modes || [],
-          min_match_score: Number(prefForm.min_match_score) || 70,
-          posted_within_days: prefForm.posted_within_days != null ? Number(prefForm.posted_within_days) : null,
-          min_salary: prefForm.min_salary !== '' && prefForm.min_salary != null ? Number(prefForm.min_salary) : null,
-          max_salary: prefForm.max_salary !== '' && prefForm.max_salary != null ? Number(prefForm.max_salary) : null,
-          currency: prefForm.currency || 'INR',
+          work_modes: prefForm.work_modes || ['remote', 'onsite'],
+          experience_levels: prefForm.experience_levels || ['fresher', 'junior'],
+          min_match_score: Number(prefForm.min_match_score) || 65,
+          posted_within_days: prefForm.posted_within_days != null ? Number(prefForm.posted_within_days) : 7,
         }),
       });
 
       if (prefRes && prefRes.ok) {
-        if (!silent) showToast('Settings saved! Now click "Start Agent Cycle" to discover and score matching jobs.', 'success');
+        if (!silent) showToast('Search filters saved! Click "Find & Validate Real Jobs" to scan live feeds.', 'success');
         await fetchPreferences();
         return true;
       } else {
@@ -536,7 +521,7 @@ export default function App() {
 
   const handleTriggerAgent = async () => {
     setIsRunning(true);
-    showToast('Autonomous agent cycle triggered! Running discovery and matching on server...', 'info');
+    showToast('Scanning live job APIs & running 3-layer validation...', 'info');
 
     try {
       const res = await authFetch('/agent/run', {

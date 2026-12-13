@@ -8,47 +8,21 @@ from backend.app.adapters.sources.base import (
     JobPayload,
     normalize_url,
     is_valid_external_job_url,
+    resolve_country_code,
 )
 
 logger = logging.getLogger(__name__)
 
-COUNTRY_INDEED_MAP = {
-    "india": "india",
-    "kochi": "india",
-    "kerala": "india",
-    "bangalore": "india",
-    "bengaluru": "india",
-    "hyderabad": "india",
-    "chennai": "india",
-    "mumbai": "india",
-    "pune": "india",
-    "delhi": "india",
-    "noida": "india",
-    "gurgaon": "india",
-    "uae": "uae",
-    "dubai": "uae",
-    "abu dhabi": "uae",
-    "united arab emirates": "uae",
-    "uk": "uk",
-    "united kingdom": "uk",
-    "london": "uk",
-    "usa": "usa",
-    "united states": "usa",
-    "canada": "canada",
-    "australia": "australia",
-    "singapore": "singapore",
-    "germany": "germany",
+INDEED_COUNTRY_NAMES = {
+    "in": "india",
+    "ae": "uae",
+    "gb": "uk",
+    "us": "usa",
+    "ca": "canada",
+    "au": "australia",
+    "sg": "singapore",
+    "de": "germany",
 }
-
-
-def _resolve_indeed_country(location: Optional[str]) -> str:
-    if not location:
-        return "india"
-    loc_lower = location.lower()
-    for key, country in COUNTRY_INDEED_MAP.items():
-        if key in loc_lower:
-            return country
-    return "india"
 
 
 class LiveJobAggregatorAdapter(JobSourceAdapter):
@@ -66,6 +40,8 @@ class LiveJobAggregatorAdapter(JobSourceAdapter):
         search_term: str = "Software Engineer",
         location: Optional[str] = None,
         page: int = 1,
+        posted_within_days: Optional[int] = None,
+        remote_only: bool = False,
     ) -> List[JobPayload]:
         try:
             loop = asyncio.get_running_loop()
@@ -76,9 +52,17 @@ class LiveJobAggregatorAdapter(JobSourceAdapter):
             self._scrape_sync,
             search_term,
             location,
+            posted_within_days,
+            remote_only,
         )
 
-    def _scrape_sync(self, search_term: str, location: Optional[str]) -> List[JobPayload]:
+    def _scrape_sync(
+        self,
+        search_term: str,
+        location: Optional[str],
+        posted_within_days: Optional[int] = None,
+        remote_only: bool = False,
+    ) -> List[JobPayload]:
         try:
             from jobspy import scrape_jobs
         except ImportError:
@@ -87,18 +71,26 @@ class LiveJobAggregatorAdapter(JobSourceAdapter):
 
         term_clean = re.sub(r"\(.*?\)|\[.*?\]", " ", search_term).strip()
         loc = location if location and "worldwide" not in location.lower() else "India"
-        indeed_country = _resolve_indeed_country(loc)
+        iso = resolve_country_code(loc, default="in")
+        indeed_country = INDEED_COUNTRY_NAMES.get(iso, "india")
+        hours_old = int(posted_within_days * 24) if posted_within_days and posted_within_days > 0 else None
 
         logger.info(f"Scraping live jobs for query: '{term_clean}', location: '{loc}' ({indeed_country})...")
 
         try:
-            df = scrape_jobs(
-                site_name=["indeed", "linkedin"],
-                search_term=term_clean,
-                location=loc,
-                results_wanted=10,
-                country_indeed=indeed_country,
-            )
+            scrape_kwargs = {
+                "site_name": ["indeed", "linkedin"],
+                "search_term": term_clean,
+                "location": loc,
+                "results_wanted": 10,
+                "country_indeed": indeed_country,
+            }
+            if hours_old:
+                scrape_kwargs["hours_old"] = hours_old
+            if remote_only:
+                scrape_kwargs["is_remote"] = True
+
+            df = scrape_jobs(**scrape_kwargs)
         except Exception as err:
             logger.error(f"Error scraping live jobs: {err}")
             return []

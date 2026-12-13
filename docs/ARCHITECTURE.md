@@ -1,195 +1,108 @@
 # JobPilot AI --- System Architecture & Design
 
-**Version:** 1.1  
-**Status:** Approved  
+**Version:** 2.0 (SaaS Cloud Architecture)  
+**Status:** Active  
 **Related Documents:** [MVP.md](file:///home/rasheed/Documents/jobpilot-ai/docs/MVP.md), [AGENT_WORKFLOW.md](file:///home/rasheed/Documents/jobpilot-ai/docs/AGENT_WORKFLOW.md), [DECISION_ENGINE.md](file:///home/rasheed/Documents/jobpilot-ai/docs/DECISION_ENGINE.md), [DATABASE.md](file:///home/rasheed/Documents/jobpilot-ai/docs/DATABASE.md), [API_SPECIFICATION.md](file:///home/rasheed/Documents/jobpilot-ai/docs/API_SPECIFICATION.md)
 
 ---
 
 ## 1. Architecture Overview
 
-JobPilot AI is architected as a **modular monolith** with clean separation between the user interface, API services, deterministic business engines, and agent orchestration.
+JobPilot AI is architected as a **multi-tenant modular monolith SaaS** with clean separation between the React sidebar UI, FastAPI REST layer, deterministic 3-layer validation engine, real job API adapters, and cloud persistence.
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
-│                       React Frontend (Vite + Tailwind)                  │
-│   [Dashboard]  [Profile / CV Review]  [Jobs & Matches]  [Agent Controls]│
+│                React + JavaScript SPA (Vercel / Vite)                   │
+│  [Auth]  [Dashboard]  [Profile & CV]  [Search Settings]  [Jobs]  [Apps] │
 └────────────────────────────────────┬────────────────────────────────────┘
-                                     │ HTTP / REST API (JSON)
+                                     │ HTTPS REST API (JSON + Bearer JWT)
                                      ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
-│                        FastAPI Backend Server                           │
+│                  FastAPI Backend Server (Render Docker)                 │
 │  ┌───────────────────────┐  ┌────────────────────────────────────────┐  │
-│  │   API Routers         │  │    Pydantic Request/Response Schemas    │  │
-│  │  (/profile, /jobs,    │  └──────────────────┬─────────────────────┘  │
-│  │   /agent, /matches)   │                     │ Validates              │
-│  └───────────┬───────────┘  ┌──────────────────▼─────────────────────┐  │
-│              │ Calls        │   Deterministic Python Services        │  │
-│              ▼              │  - CV Fact Validator & Storage         │  │
-│  ┌───────────────────────┐  │  - Hard Eligibility Checker            │  │
-│  │ LangGraph Orchestrator│  │  - Match Scoring Engine (DECISION_ENG) │  │
-│  │ (State Machine, Steps)│  │  - Auto-Apply Policy Gate              │  │
-│  └───────────┬───────────┘  └──────────────────┬─────────────────────┘  │
-│              │ Invokes                         │                        │
-│              ▼                                 │                        │
-│  ┌───────────────────────┐  ┌──────────────────▼─────────────────────┐  │
-│  │ LLM Generation Layer  │  │ External Integration Adapters          │  │
-│  │ (Ollama: Llama/Mistral│  │  - JobSourceAdapter (Arbeitnow/Adzuna) │  │
-│  │  parsing & tailoring) │  │  - ApplicationAdapter (Playwright /    │  │
-│  └───────────────────────┘  │    Local Mock Career Portal)           │  │
+│  │   API Routers (/v1)   │  │    Pydantic v2 Request/Response Schemas│  │
+│  │  (/auth, /profile,    │  └──────────────────┬─────────────────────┘  │
+│  │   /resumes, /jobs,    │                     │ Validates              │
+│  │   /preferences, /meta,│  ┌──────────────────▼─────────────────────┐  │
+│  │   /matches, /agent)   │  │   Deterministic Python Services        │  │
+│  └───────────┬───────────┘  │  - CV Extractor & Fact Validator       │  │
+│              │              │  - Canonical URL Check & Deduplication │  │
+│              ▼              │  - 3-Layer Matching Engine             │  │
+│  ┌───────────────────────┐  │  - Lookup Taxonomy & Storage Service   │  │
+│  │ Agent Cycle Runner    │  └──────────────────┬─────────────────────┘  │
+│  │ (Sync -> Eval -> Prep)│                     │                        │
+│  └───────────┬───────────┘                     ▼                        │
+│              │              ┌────────────────────────────────────────┐  │
+│  ┌───────────▼───────────┐  │ Real Job Source & Automation Adapters  │  │
+│  │ LLM Provider Layer    │  │  - JSearch (RapidAPI), SerpApi, Adzuna │  │
+│  │ (Gemini/Groq/Ollama)  │  │  - Remotive, RemoteOK, Arbeitnow,      │  │
+│  │                       │  │    JobSpy (live_aggregator)            │  │
+│  └───────────────────────┘  │  - PortalAdapter (Playwright)          │  │
 │                             └────────────────────────────────────────┘  │
-└────────────────────────────────────┬────────────────────────────────────┘
-                                     │ SQLAlchemy ORM
-                                     ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│                 Data Persistence & Background Infrastructure            │
-│  ┌────────────────────────────────────┐ ┌────────────────────────────┐  │
-│  │ PostgreSQL 16 (Relational Storage) │ │ Redis 7 + Celery Workers   │  │
-│  │ (Profiles, Resumes, Jobs, Matches, │ │ (Async Discovery & Queue)  │  │
-│  │  Applications, Agent Audit Events) │ │                            │  │
-│  └────────────────────────────────────┘ └────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────────────────┘
+└──────────────────────────┬───────────────────────────┬──────────────────┘
+                           │ SQLAlchemy 2.0 ORM        │ Raw Asset Upload
+                           ▼                           ▼
+┌────────────────────────────────────┐   ┌────────────────────────────────┐
+│ Neon Serverless PostgreSQL         │   │ Cloudinary Raw CV Storage      │
+│ (Profiles, Resumes, Jobs, Matches, │   │ (+ Local ./storage fallback)   │
+│  Applications, Lookups, Audit Logs)│   └────────────────────────────────┘
+└────────────────────────────────────┘
 ```
 
 ---
 
 ## 2. Directory Structure
 
-The project is structured into clean top-level directories:
-
 ```text
 jobpilot-ai/
 ├── README.md
 ├── .gitignore
 ├── .env.example
-├── docker-compose.yml              # Portable setup for PostgreSQL & Redis
-├── docs/                           # Architecture and design specs
-│   ├── MVP.md
-│   ├── ARCHITECTURE.md
-│   ├── TASKS.md
-│   ├── AGENT_WORKFLOW.md
-│   ├── AGENT_DESIGN.md
-│   ├── DECISION_ENGINE.md
-│   ├── DATABASE.md
-│   ├── API_SPECIFICATION.md
-│   ├── REQUIREMENTS.md
-│   ├── DEVELOPMENT_RULES.md
-│   └── SECURITY.md
+├── render.yaml                     # Render Docker Blueprint
+├── vercel.json                     # Vercel SPA rewrite & build config
+├── Dockerfile                      # Root container image
+├── docker-compose.yml              # Local PostgreSQL & Redis stack
+├── docs/                           # Architecture, API, DB & Decision specs
 │
 ├── backend/                        # FastAPI Backend & Agent Service
 │   ├── alembic/                    # Database migrations
-│   │   ├── versions/
-│   │   └── env.py
 │   ├── alembic.ini
+│   ├── Dockerfile                  # Backend production Docker image
 │   ├── requirements.txt            # Python dependencies
 │   ├── app/
-│   │   ├── __init__.py
-│   │   ├── main.py                 # FastAPI application entrypoint
-│   │   │
-│   │   ├── core/                   # Core configurations
-│   │   │   ├── config.py           # Settings (Pydantic BaseSettings, env vars)
-│   │   │   ├── database.py         # SQLAlchemy engine & session factory
-│   │   │   └── logging.py          # Structured logging configuration
-│   │   │
-│   │   ├── models/                 # SQLAlchemy DB Models (PostgreSQL)
-│   │   │   ├── user_profile.py
-│   │   │   ├── resume.py
-│   │   │   ├── job_preference.py
-│   │   │   ├── job.py
-│   │   │   ├── job_match.py
-│   │   │   ├── application.py
-│   │   │   └── agent_event.py
-│   │   │
-│   │   ├── schemas/                # Pydantic Schemas (API validation)
-│   │   │   ├── profile.py
-│   │   │   ├── resume.py
-│   │   │   ├── preferences.py
-│   │   │   ├── job.py
-│   │   │   ├── match.py
-│   │   │   ├── application.py
-│   │   │   └── agent.py
-│   │   │
-│   │   ├── api/                    # API Endpoints (FastAPI Routers)
-│   │   │   ├── v1/
-│   │   │   │   ├── api.py          # Root v1 router
-│   │   │   │   ├── endpoints/
-│   │   │   │   │   ├── profile.py
-│   │   │   │   │   ├── resumes.py
-│   │   │   │   │   ├── preferences.py
-│   │   │   │   │   ├── jobs.py
-│   │   │   │   │   ├── matches.py
-│   │   │   │   │   ├── applications.py
-│   │   │   │   │   └── agent.py
-│   │   │
-│   │   ├── services/               # Deterministic Business Logic
-│   │   │   ├── cv_parser.py        # PDF/DOCX extraction & verification
-│   │   │   ├── deduplication.py    # Canonical URL & job hashing
-│   │   │   ├── eligibility.py      # Hard rules (role, experience, auth)
-│   │   │   ├── matching_engine.py  # Score weights as per DECISION_ENGINE.md
-│   │   │   ├── resume_tailor.py    # Job-specific CV drafting (no hallucinations)
-│   │   │   ├── answer_builder.py   # Application form responses from facts
-│   │   │   └── policy_gate.py      # Auto-apply safety checks
-│   │   │
-│   │   ├── adapters/               # External System Adapters
-│   │   │   ├── base.py             # Base adapter interfaces
-│   │   │   ├── sources/            # Job source integrations
-│   │   │   │   ├── arbeitnow.py    # Arbeitnow JSON API adapter
-│   │   │   │   └── adzuna.py       # Adzuna job feed adapter
-│   │   │   └── automation/         # Browser/submission integrations
-│   │   │       ├── playwright_executor.py
-│   │   │       └── mock_portal.py  # Local dummy career portal for safe tests
-│   │   │
-│   │   ├── agent/                  # LangGraph Workflow Orchestration
-│   │   │   ├── state.py            # AgentState definition (typed dict)
-│   │   │   ├── nodes.py            # Graph step execution nodes
-│   │   │   ├── tools.py            # Controlled tool functions
-│   │   │   └── graph.py            # LangGraph workflow definition & compile
-│   │   │
-│   │   └── workers/                # Background Tasks (Celery / Async)
-│   │       ├── celery_app.py
-│   │       └── tasks.py
-│   │
-│   └── tests/                      # Automated Test Suite (pytest)
-│       ├── conftest.py
-│       ├── test_eligibility.py
-│       ├── test_matching.py
-│       ├── test_deduplication.py
-│       └── test_policy_gate.py
+│   │   ├── main.py                 # FastAPI entrypoint & lifespan seeding
+│   │   ├── api/
+│   │   │   ├── deps.py             # get_db & multi-user JWT get_current_user
+│   │   │   └── v1/endpoints/       # agent, applications, auth, jobs, matches, meta, mock_portal, preferences, profile, resumes, sources
+│   │   ├── core/
+│   │   │   ├── config.py           # Pydantic BaseSettings (.env vars)
+│   │   │   ├── database.py         # Neon PostgreSQL + resilient SQLite fallback (connect_timeout=15)
+│   │   │   └── security.py         # Passlib/Bcrypt hashing & HS256 JWT
+│   │   ├── models/                 # SQLAlchemy 2.0 ORM models (UserProfile, JobPreference, Resume, JobSource, Job, JobMatch, Application, AgentRun, MasterLookup)
+│   │   ├── schemas/                # Pydantic v2 schemas
+│   │   ├── services/               # agent_service, matching_engine, job_service, lookup_service, storage_service, cv_extractor, cv_tailor, answer_engine, llm_provider
+│   │   ├── adapters/
+│   │   │   ├── automation/         # portal_adapter.py
+│   │   │   └── sources/            # base.py, jsearch.py, serpapi_jobs.py, adzuna.py, remotive.py, remoteok.py, arbeitnow.py, live_aggregator.py, mock_portal.py
+│   │   └── workers/                # Celery app & tasks
+│   └── tests/                      # 19 pytest modules (68 tests)
 │
-└── frontend/                       # React (Vite + Tailwind CSS)
+└── frontend/                       # React 18 + JavaScript + Vite + Tailwind CSS
     ├── package.json
     ├── vite.config.js
-    ├── tailwind.config.js
-    ├── postcss.config.js
-    ├── index.html
     └── src/
         ├── main.jsx
         ├── App.jsx
-        ├── api/                    # API client layer (Axios / Fetch)
-        │   ├── client.js
-        │   ├── profileApi.js
-        │   ├── jobsApi.js
-        │   ├── matchesApi.js
-        │   └── agentApi.js
-        ├── components/             # Reusable UI components
-        │   ├── layout/
-        │   │   ├── Navbar.jsx
-        │   │   └── Sidebar.jsx
-        │   ├── common/
-        │   │   ├── Button.jsx
-        │   │   ├── Card.jsx
-        │   │   ├── Modal.jsx
-        │   │   └── StatusBadge.jsx
-        │   └── agent/
-        │       ├── RunControls.jsx
-        │       └── LiveEventLog.jsx
-        └── pages/                  # Top-level route pages
-            ├── Dashboard.jsx
-            ├── Profile.jsx         # Candidate profile & CV upload/review
-            ├── Preferences.jsx     # Job search parameters & limits
-            ├── Jobs.jsx            # Discovered jobs listing
-            ├── Matches.jsx         # Scored matches & reason breakdown
-            └── Applications.jsx    # Application tracker & manual handoffs
+        ├── api/client.js           # Axios client with Bearer JWT interceptor
+        └── components/
+            ├── agent/AgentSettingsTab.jsx
+            ├── applications/ApplicationsTab.jsx
+            ├── auth/AuthPage.jsx
+            ├── jobs/JobsTab.jsx
+            ├── layout/             # Navbar.jsx (responsive sidebar), ErrorBoundary.jsx, Toast.jsx
+            ├── modals/ApplicationDetailModal.jsx
+            ├── overview/OverviewTab.jsx
+            └── profile/ProfileTab.jsx
 ```
 
 ---
@@ -198,51 +111,23 @@ jobpilot-ai/
 
 | Layer | Technology | Primary Role |
 | :--- | :--- | :--- |
-| **Frontend** | React (JavaScript) + Vite + Tailwind CSS | Responsive web dashboard accessible from desktop or mobile |
-| **Backend API** | FastAPI + Pydantic v2 | Asynchronous REST API with strict request/response validation |
-| **Security / Auth** | JWT (HS256) + Passlib (Bcrypt) | Single-user authentication protecting the hosted dashboard |
-| **Agent Orchestration** | LangGraph | Deterministic state machine coordinating multi-step workflows |
-| **Database & ORM** | PostgreSQL 16 + SQLAlchemy 2.0 | Transactional persistence, relational data integrity, UUIDs |
-| **Migrations** | Alembic | Tracked, reproducible database schema versions |
-| **Background Tasks** | Celery + Redis | 24/7 background job discovery, matching, and scheduled runs |
-| **LLM Provider Layer** | Groq API / OpenAI / Ollama | Pluggable LLM interface (Groq recommended for cloud VPS without GPU) |
-| **Automation** | Playwright (Headless) | Controlled form filling on permitted platforms & mock career portal |
+| **Frontend** | React 18 (JavaScript) + Vite + Tailwind CSS | Responsive SaaS left-sidebar SPA hosted on Vercel |
+| **Backend API** | FastAPI + Pydantic v2 | Multi-tenant REST API with strict request validation |
+| **Security / Auth** | JWT (HS256) + Passlib (Bcrypt) | Multi-user signup/login isolating candidate data by `user_profile_id` |
+| **Database & ORM** | Neon Serverless PostgreSQL + SQLAlchemy 2.0 | Transactional persistence, `JSONB`, UUIDs, and automatic local SQLite fallback |
+| **File Storage** | Cloudinary (Raw) + Local Fallback | Persistent storage for candidate PDF/DOCX/TXT resumes |
+| **Job Search APIs** | JSearch (RapidAPI), SerpApi Google Jobs, Adzuna, Remotive, RemoteOK, Arbeitnow, JobSpy | Real multi-country job discovery aligned with UI search criteria |
+| **LLM Provider Layer** | Google Gemini / Groq / OpenAI / Ollama | Pluggable CV parsing, ATS tailoring, and Q&A drafting |
+| **Migrations** | Alembic | Reproducible database schema versioning |
+| **Background Tasks** | Celery + Redis | Optional asynchronous worker scheduling |
 
 ---
 
-## 4. Cloud VPS & Production Deployment Architecture
+## 4. Cloud Production Deployment Architecture
 
-JobPilot AI is architected for **24/7 Cloud Hosting** on any Ubuntu VPS (DigitalOcean, Hetzner, AWS, Linode) or dedicated server:
+JobPilot AI runs cleanly on managed cloud tiers:
 
-```text
-       Internet / User Browser (Mobile or Desktop)
-                         │ HTTPS / Domain
-                         ▼
-             ┌───────────────────────┐
-             │   Nginx Reverse Proxy │ (SSL Termination via Let's Encrypt)
-             └───────────┬───────────┘
-                         │
-        ┌────────────────┴────────────────┐
-        ▼                                 ▼
-┌───────────────┐                 ┌───────────────┐
-│ React Web App │ (Port 3000/80)  │ FastAPI API   │ (Port 8000)
-│ (Static/Vite) │                 │ + JWT Auth    │
-└───────────────┘                 └───────┬───────┘
-                                          │
-        ┌─────────────────────────────────┼──────────────────────────────┐
-        ▼                                 ▼                              ▼
-┌───────────────┐                 ┌───────────────┐              ┌───────────────┐
-│ PostgreSQL 16 │                 │ Redis 7 Queue │              │ Cloud LLM API │
-│ (Persistent)  │                 │ + Celery 24/7 │              │ (Groq/OpenAI) │
-└───────────────┘                 └───────────────┘              └───────────────┘
-```
-
-### 4.1 Deployment Specifications:
-1. **Containerized via Docker Compose:**
-   - Single command deployment: `docker compose up -d`.
-   - Manages frontend, backend API, celery worker, PostgreSQL, and Redis containers.
-2. **Cloud Resource Efficiency:**
-   - Designed to run smoothly on an affordable **2 GB / 4 GB RAM Cloud VPS** by delegating heavy LLM inference to **Groq API** (or OpenAI/Claude) instead of requiring expensive GPU cloud servers.
-   - For users with high-memory or GPU VPS, self-hosted **Ollama** remains fully supported.
-3. **24/7 Background Autonomy:**
-   - Celery beat schedule and workers keep discovering jobs, scoring suitability, and tracking statuses continuously even when the user's laptop is powered off.
+1. **Frontend (Vercel):** Built via `npm run build --prefix frontend` with SPA rewrites (`vercel.json`), communicating with Render via `VITE_API_URL`.
+2. **Backend (Render Docker):** Built from `backend/Dockerfile` via `render.yaml`, exposing `/api/v1/health` (monitored every 5 minutes by UptimeRobot to prevent free-tier cold sleep).
+3. **Database (Neon Serverless PostgreSQL):** Managed Postgres with SSL (`sslmode=require`), JSONB indexing, and automatic startup seeding of default `job_sources` and `master_lookups`.
+4. **Asset Storage (Cloudinary):** Stores uploaded CVs reliably across ephemeral container restarts (`STORAGE_BACKEND=cloudinary`).

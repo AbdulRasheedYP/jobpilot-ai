@@ -1,19 +1,20 @@
-# JobPilot AI --- Concrete API Specification (Cloud-Hosted)
+# JobPilot AI --- Concrete API Specification (Multi-User SaaS)
 
-**Version:** 2.0  
-**Status:** Approved  
+**Version:** 3.0  
+**Status:** Active  
 **Base URL:** `/api/v1`  
-**Security:** Bearer JWT Token (`Authorization: Bearer <token>`) on all endpoints except `/auth/login` and `/health`.  
-**Content-Type:** `application/json` (except `/resumes` which is `multipart/form-data`)  
+**Security:** Bearer JWT Token (`Authorization: Bearer <token>`) on all protected endpoints except `/auth/register`, `/auth/login`, `/meta/options`, and `/health`.  
+**Content-Type:** `application/json` (except `/resumes` & `/resumes/upload` which use `multipart/form-data`)  
 **Related Documents:** [DATABASE.md](file:///home/rasheed/Documents/jobpilot-ai/docs/DATABASE.md), [ARCHITECTURE.md](file:///home/rasheed/Documents/jobpilot-ai/docs/ARCHITECTURE.md)
 
 ---
 
 ## 1. Global Standards
 
-### 1.1 Authentication & Security
-- Cloud-hosted single-user authentication uses signed JWT tokens (HS256).
+### 1.1 Authentication & Multi-User Isolation
+- Multi-user SaaS authentication uses signed HS256 JWT tokens bound to `user_profile_id`.
 - Protected endpoints require header: `Authorization: Bearer <token>`.
+- All profiles, CVs, preferences, match evaluations, applications, and agent runs are strictly isolated per authenticated user.
 
 ### 1.2 Pagination Wrapper
 ```json
@@ -57,10 +58,15 @@ System liveness and readiness check (no auth required).
 
 ---
 
-### 2.2 Authentication
+### 2.2 Authentication & Taxonomy
+
+#### `POST /api/v1/auth/register`
+Create a new isolated candidate account and return an initial JWT access token.
+- **Request Body (JSON):** `{ "full_name": "Jane Doe", "email": "candidate@example.com", "password": "your_secure_password" }`
+- **Response (201 Created):** `TokenResponse` (`access_token`, `token_type`, `expires_in`, `user`)
 
 #### `POST /api/v1/auth/login`
-Authenticate candidate/admin.
+Authenticate candidate.
 - **Request Body (JSON):**
 ```json
 {
@@ -87,6 +93,9 @@ Get current authenticated user info.
   "full_name": "Jane Doe"
 }
 ```
+
+#### `GET /api/v1/meta/options`
+Retrieve dynamic reference taxonomy (`roles`, `locations`, `skills`, `work_modes`, `date_freshness`) for Search Settings autocomplete.
 
 ---
 
@@ -196,12 +205,10 @@ Retrieve search parameters and auto-apply limits.
 {
   "target_roles": ["Python Developer", "Backend Developer"],
   "target_countries": ["India", "Remote"],
-  "work_modes": ["remote", "hybrid"],
+  "work_modes": ["remote", "onsite"],
   "experience_levels": ["fresher", "junior"],
-  "min_salary": 600000,
-  "max_salary": 1200000,
-  "currency": "INR",
   "min_match_score": 65,
+  "posted_within_days": 7,
   "auto_apply_enabled": false,
   "daily_application_limit": 5,
   "weekly_application_limit": 25,
@@ -260,12 +267,15 @@ Enable or disable a job source.
 ### 2.7 Jobs & Matches
 
 #### `GET /api/v1/jobs`
-List discovered jobs with pagination and filters.
-- **Query Parameters:** `page`, `size`, `is_remote`, `role`, `query`, `source_id`.
-- **Response (200 OK):** Paginated jobs list.
+List discovered jobs with pagination, 3-layer validation filtering, and match-score sorting.
+- **Query Parameters:** `page`, `size`, `is_remote`, `role`, `query`, `location`, `min_score`, `posted_within_days`, `source_id`, `validated_only` (bool), `sort_by` (`match_score` | `created_at`).
+- **Response (200 OK):** Paginated jobs list (`items` include `match_score`, `eligibility_passed`, `validation_steps`, `application_url`, `source_name`).
+
+#### `POST /api/v1/jobs/sync`
+Trigger live job discovery across enabled real API sources (`jsearch`, `serpapi`, `adzuna`, `remotive`, `remoteok`, `arbeitnow`, `live_aggregator`).
 
 #### `GET /api/v1/jobs/{id}`
-Full details of a specific job listing.
+Full details of a specific job listing with candidate match evaluation.
 - **Response (200 OK):** Full job record.
 
 #### `GET /api/v1/matches`
@@ -297,9 +307,9 @@ Deep dive into a specific match score and eligibility checks.
   "score_breakdown": {
     "skills_match": 32.0,
     "role_match": 22.5,
-    "experience_fit": 18.0,
-    "education_fit": 8.0,
-    "location_fit": 10.0
+    "experience_fit": 13.0,
+    "location_fit": 10.0,
+    "education_fit": 8.0
   },
   "matched_skills": ["Python", "FastAPI", "PostgreSQL"],
   "missing_skills": ["Docker"],
@@ -310,6 +320,17 @@ Deep dive into a specific match score and eligibility checks.
 ---
 
 ### 2.8 Applications & Answers
+
+#### `POST /api/v1/applications/mark-applied`
+Track a direct external application submitted by the candidate via the verified employer link.
+- **Request Body (JSON):** `{ "job_id": "uuid", "notes": "Applied on company careers portal" }`
+- **Response (201 Created):** `ApplicationResponse` (`APPLIED_CONFIRMED`)
+
+#### `POST /api/v1/applications/prepare`
+Generate a tailored ATS resume and screening Q&As using verified facts only.
+
+#### `POST /api/v1/applications/{id}/submit`
+Execute automated portal submission where permitted.
 
 #### `GET /api/v1/applications`
 List all tracked applications.
@@ -372,21 +393,24 @@ Retry submission for a failed or unconfirmed application after verifying.
 
 ### 2.9 Agent Runs & Observability
 
-#### `POST /api/v1/agent/runs`
-Trigger an autonomous job discovery & matching cycle.
+#### `GET /api/v1/agent/dashboard`
+Retrieve candidate KPI metrics (`jobs_discovered`, `strong_matches`, `applications_submitted`, `manual_actions_needed`, `recent_activity`, `latest_run`).
+
+#### `POST /api/v1/agent/run`
+Trigger an autonomous job discovery, 3-layer validation, and matching cycle. Requires configured `target_roles` and `target_countries`.
 - **Request Body (JSON):**
 ```json
 {
-  "job_sources": ["arbeitnow"],
+  "job_sources": ["jsearch", "serpapi", "adzuna"],
   "dry_run": false
 }
 ```
-- **Response (202 Accepted):**
+- **Response (201 Created):**
 ```json
 {
-  "run_id": "42fbbca6-7783-4a1d-a3df-cf9e3c983570",
-  "status": "RUNNING",
-  "started_at": "2026-11-17T13:45:00Z"
+  "id": "42fbbca6-7783-4a1d-a3df-cf9e3c983570",
+  "status": "COMPLETED",
+  "started_at": "2026-12-13T13:45:00Z"
 }
 ```
 

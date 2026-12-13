@@ -47,7 +47,10 @@ export default function AgentSettingsTab({
       errs.target_roles = 'Please add at least one Target Role.';
     }
     if (!prefForm.work_modes || prefForm.work_modes.length === 0) {
-      errs.work_modes = 'Please select at least one Work Mode (Remote, Hybrid, or Onsite).';
+      errs.work_modes = 'Please select a Work Mode (All, Remote Only, or On-site).';
+    }
+    if (!prefForm.experience_levels || prefForm.experience_levels.length === 0) {
+      errs.experience_levels = 'Please select at least one Experience Level.';
     }
     const locs = (prefForm.target_countries || []).filter((l) => l && l.trim());
     if (locs.length === 0) {
@@ -55,15 +58,6 @@ export default function AgentSettingsTab({
     }
     if (!prefForm.posted_within_days) {
       errs.posted_within_days = 'Please select a Date Posted filter.';
-    }
-    if (
-      prefForm.min_salary !== '' &&
-      prefForm.min_salary !== null &&
-      prefForm.max_salary !== '' &&
-      prefForm.max_salary !== null &&
-      Number(prefForm.max_salary) < Number(prefForm.min_salary)
-    ) {
-      errs.max_salary = 'Target package cannot be lower than minimum package.';
     }
 
     setValidationErrors(errs);
@@ -318,44 +312,90 @@ export default function AgentSettingsTab({
           </div>
         </div>
 
-        {/* 2. Allowed Work Modes */}
+        {/* 2. Work Mode (API-supported modes only: All, Remote Only, On-site) */}
         <div className="space-y-2 text-xs pt-2 border-t border-slate-100">
           <div className="flex items-center justify-between">
-            <label className="font-bold text-slate-800">Allowed Work Modes</label>
-            <button
-              type="button"
-              onClick={() => {
-                setPrefForm({ ...prefForm, work_modes: ['remote', 'hybrid'] });
-                setValidationErrors((prev) => ({ ...prev, work_modes: null }));
-              }}
-              className="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 cursor-pointer"
-            >
-              ⚡ Both (Remote & Hybrid)
-            </button>
+            <label className="font-bold text-slate-800">Work Mode</label>
+            <span className="text-slate-400 text-[11px]">Directly filters live job search APIs</span>
           </div>
           <div
             className={`flex flex-wrap items-center gap-2 p-1.5 rounded-xl border transition-all ${
               validationErrors.work_modes ? 'border-rose-400 bg-rose-50/20' : 'border-transparent'
             }`}
           >
-            {(metaOptions?.work_modes || ['remote', 'hybrid', 'onsite']).map((mode) => (
-              <label
-                key={mode}
-                onClick={() => handleToggleWorkModeWithClear(mode)}
-                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold uppercase tracking-wider cursor-pointer transition-all ${
-                  (prefForm.work_modes || []).includes(mode)
+            {[
+              { id: 'all', label: '🌍 All (Remote & On-site)', modes: ['remote', 'onsite'], active: (prefForm.work_modes || []).includes('remote') && (prefForm.work_modes || []).includes('onsite') },
+              { id: 'remote', label: '🌐 Remote Only', modes: ['remote'], active: (prefForm.work_modes || []).length === 1 && prefForm.work_modes[0] === 'remote' },
+              { id: 'onsite', label: '📍 On-site (In-City)', modes: ['onsite'], active: (prefForm.work_modes || []).length === 1 && prefForm.work_modes[0] === 'onsite' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setPrefForm({ ...prefForm, work_modes: opt.modes });
+                  setValidationErrors((prev) => ({ ...prev, work_modes: null }));
+                }}
+                className={`px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
+                  opt.active
                     ? 'bg-emerald-50 border-emerald-300 text-emerald-800 shadow-2xs font-bold'
-                    : 'bg-slate-50 border-slate-200 text-slate-400 hover:text-slate-600'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
                 }`}
               >
-                {mode === 'remote' ? '🌐 Remote' : mode === 'hybrid' ? '🏢 Hybrid' : '📍 Onsite'}
-              </label>
+                {opt.label}
+              </button>
             ))}
           </div>
           {validationErrors.work_modes && (
             <p className="text-[11px] font-semibold text-rose-600 flex items-center gap-1.5">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
               <span>{validationErrors.work_modes}</span>
+            </p>
+          )}
+        </div>
+
+        {/* 2b. Candidate Experience Level */}
+        <div className="space-y-2 text-xs pt-2 border-t border-slate-100">
+          <div className="flex items-center justify-between">
+            <label className="font-bold text-slate-800">Experience Level</label>
+            <span className="text-slate-400 text-[11px]">Used by Step 2 Profile Eligibility Gate</span>
+          </div>
+          <div
+            className={`flex flex-wrap items-center gap-2 p-1.5 rounded-xl border transition-all ${
+              validationErrors.experience_levels ? 'border-rose-400 bg-rose-50/20' : 'border-transparent'
+            }`}
+          >
+            {[
+              { id: 'fresher', label: 'Fresher / Intern' },
+              { id: 'junior', label: 'Junior (0–2 yrs)' },
+              { id: 'mid', label: 'Mid-Level (2–5 yrs)' },
+              { id: 'senior', label: 'Senior / Lead (5+ yrs)' },
+            ].map((lvl) => {
+              const selected = (prefForm.experience_levels || []).includes(lvl.id);
+              return (
+                <button
+                  key={lvl.id}
+                  type="button"
+                  onClick={() => {
+                    const curr = prefForm.experience_levels || [];
+                    const next = selected ? curr.filter((x) => x !== lvl.id) : [...curr, lvl.id];
+                    setPrefForm({ ...prefForm, experience_levels: next });
+                    setValidationErrors((prev) => ({ ...prev, experience_levels: null }));
+                  }}
+                  className={`px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
+                    selected
+                      ? 'bg-emerald-50 border-emerald-300 text-emerald-800 shadow-2xs font-bold'
+                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {lvl.label}
+                </button>
+              );
+            })}
+          </div>
+          {validationErrors.experience_levels && (
+            <p className="text-[11px] font-semibold text-rose-600 flex items-center gap-1.5">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>{validationErrors.experience_levels}</span>
             </p>
           )}
         </div>
@@ -467,12 +507,11 @@ export default function AgentSettingsTab({
             }`}
           >
             {(metaOptions?.date_freshness?.length
-              ? metaOptions.date_freshness
+              ? metaOptions.date_freshness.filter((opt) => [1, 3, 7, 30].includes(opt.days))
               : [
-                  { days: 1, label: 'Today (Past 24 Hours)' },
+                  { days: 1, label: 'Today (24 Hours)' },
                   { days: 3, label: 'Past 3 Days' },
                   { days: 7, label: 'Past 7 Days (Recommended)' },
-                  { days: 14, label: 'Past 14 Days' },
                   { days: 30, label: 'Past 30 Days' },
                 ]
             ).map((opt) => (
@@ -502,60 +541,10 @@ export default function AgentSettingsTab({
           )}
         </div>
 
-        {/* 5. Expected Salary / Average LPA */}
-        <div className="space-y-2 text-xs pt-2 border-t border-slate-100">
-          <label className="font-bold text-slate-800">Expected Salary / Average LPA</label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <span className="text-[11px] text-slate-400 block mb-1">Minimum (LPA / INR)</span>
-              <input
-                type="number"
-                min="1"
-                placeholder="e.g. 6"
-                value={prefForm.min_salary || ''}
-                onChange={(e) => {
-                  setPrefForm({ ...prefForm, min_salary: e.target.value });
-                  setValidationErrors((prev) => ({ ...prev, min_salary: null, max_salary: null }));
-                }}
-                className={`w-full px-3 py-2 border rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:bg-white transition-all ${
-                  validationErrors.min_salary ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 bg-slate-50'
-                }`}
-              />
-            </div>
-            <div>
-              <span className="text-[11px] text-slate-400 block mb-1">Target / Average (LPA)</span>
-              <input
-                type="number"
-                min="1"
-                placeholder="e.g. 12"
-                value={prefForm.max_salary || ''}
-                onChange={(e) => {
-                  setPrefForm({ ...prefForm, max_salary: e.target.value });
-                  setValidationErrors((prev) => ({ ...prev, max_salary: null }));
-                }}
-                className={`w-full px-3 py-2 border rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:bg-white transition-all ${
-                  validationErrors.max_salary ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 bg-slate-50'
-                }`}
-              />
-            </div>
-          </div>
-          {(validationErrors.min_salary || validationErrors.max_salary) && (
-            <p className="text-[11px] font-semibold text-rose-600 flex items-center gap-1.5">
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              <span>{validationErrors.min_salary || validationErrors.max_salary}</span>
-            </p>
-          )}
-          <span className="text-[11px] text-slate-400 block">
-            {prefForm.min_salary || prefForm.max_salary
-              ? `Target package filter: ${prefForm.min_salary || 'Any'} – ${prefForm.max_salary || 'Any'} LPA (${prefForm.currency || 'INR'})`
-              : 'Optional — leave blank to include all packages, or set min/target LPA.'}
-          </span>
-        </div>
-
-        {/* 6. Minimum Match Score Threshold */}
+        {/* 5. Minimum Match Score Threshold */}
         <div className="space-y-2 text-xs pt-2 border-t border-slate-100">
           <div className="flex items-center justify-between">
-            <label className="font-bold text-slate-800">Minimum Match Score Threshold</label>
+            <label className="font-bold text-slate-800">Minimum CV Match Score Threshold</label>
             <span className="font-black text-emerald-600 text-sm">{prefForm.min_match_score}%</span>
           </div>
           <input
@@ -567,7 +556,7 @@ export default function AgentSettingsTab({
             className="w-full accent-emerald-600 cursor-pointer"
           />
           <span className="text-[11px] text-slate-400 block">
-            Only jobs matching {prefForm.min_match_score}% or higher will be qualified and recommended.
+            Only real jobs passing all validation steps AND scoring {prefForm.min_match_score}%+ will appear in Validated Jobs.
           </span>
         </div>
       </div>

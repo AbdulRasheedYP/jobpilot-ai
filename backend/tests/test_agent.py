@@ -16,6 +16,9 @@ async def test_agent_dashboard_metrics(async_client: AsyncClient, auth_headers: 
 
 @pytest.mark.asyncio
 async def test_agent_full_cycle_run(async_client: AsyncClient, auth_headers: dict):
+    from unittest.mock import AsyncMock, patch
+    from backend.app.schemas.job import JobSyncResponse
+
     # Setup valid preferences first
     await async_client.put(
         "/api/v1/preferences",
@@ -23,19 +26,27 @@ async def test_agent_full_cycle_run(async_client: AsyncClient, auth_headers: dic
         json={
             "target_roles": ["Software Engineer"],
             "target_countries": ["India", "Remote"],
-            "work_modes": ["remote", "hybrid"],
-            "min_salary": 6,
-            "max_salary": 15,
+            "work_modes": ["remote", "onsite"],
             "posted_within_days": 7,
         },
     )
 
-    # 1. Start agent run
-    run_resp = await async_client.post(
-        "/api/v1/agent/run",
-        headers=auth_headers,
-        json={"run_type": "FULL_CYCLE"},
+    mock_sync = JobSyncResponse(
+        status="completed",
+        source_code="remotive",
+        total_fetched=2,
+        new_jobs=0,
+        updated_jobs=2,
+        skipped_jobs=0,
     )
+
+    # 1. Start agent run (mock live external network calls so CI/offline tests stay deterministic)
+    with patch("backend.app.services.agent_service.ingest_jobs_from_source", new=AsyncMock(return_value=mock_sync)):
+        run_resp = await async_client.post(
+            "/api/v1/agent/run",
+            headers=auth_headers,
+            json={"run_type": "FULL_CYCLE"},
+        )
     assert run_resp.status_code == 201
     run_data = run_resp.json()
     assert run_data["status"] == AgentRunStatus.COMPLETED.value

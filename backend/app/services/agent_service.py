@@ -111,14 +111,28 @@ async def execute_agent_cycle(
                 .filter(JobSource.is_enabled == True, JobSource.code != "mock_portal")
                 .all()
             )
-            priority_order = {"remotive": 0, "remoteok": 1, "arbeitnow": 2, "adzuna": 3, "live_aggregator": 4}
+            priority_order = {
+                "jsearch": 0,
+                "serpapi": 1,
+                "adzuna": 2,
+                "remotive": 3,
+                "remoteok": 4,
+                "arbeitnow": 5,
+                "live_aggregator": 6,
+            }
             sources = sorted(sources, key=lambda s: priority_order.get(s.code, 99))
             search_terms = clean_roles[:5]
             locations_to_scan = clean_locations[:3] if clean_locations else [None]
+            allowed_modes = [m.lower() for m in (pref.work_modes or ["remote", "onsite"])]
+            remote_only = allowed_modes == ["remote"]
+            onsite_only = "remote" not in allowed_modes
+            freshness_days = getattr(pref, "posted_within_days", None)
 
             new_jobs = 0
             total_fetched = 0
             for src in sources:
+                if onsite_only and src.code in ("remotive", "remoteok"):
+                    continue
                 if total_fetched >= cycle_limit * 4:
                     break
                 for term in search_terms:
@@ -131,6 +145,8 @@ async def execute_agent_cycle(
                                 source=src,
                                 search_query=term,
                                 location=loc,
+                                posted_within_days=freshness_days,
+                                remote_only=remote_only,
                             )
                             new_jobs += sync_res.new_jobs
                             total_fetched += sync_res.total_fetched

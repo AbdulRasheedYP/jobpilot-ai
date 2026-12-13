@@ -199,13 +199,13 @@ DEFAULT_LOCATIONS = [
     'Pune',
     'Mumbai',
     'Delhi NCR',
-    'Gurgaon / Gurugram',
+    'Gurgaon',
     'Noida',
     'Coimbatore',
-    'Dubai / UAE',
-    'Europe (Remote)',
-    'US (Remote)',
-    'Worldwide (Remote)',
+    'Dubai, UAE',
+    'London, UK',
+    'United States',
+    'Worldwide',
 ]
 
 DEFAULT_SKILLS = [
@@ -260,15 +260,13 @@ DEFAULT_SKILLS = [
 
 DEFAULT_WORK_MODES = [
     {'value': 'remote', 'label': 'Remote'},
-    {'value': 'hybrid', 'label': 'Hybrid'},
     {'value': 'onsite', 'label': 'On-site'},
 ]
 
 DEFAULT_DATE_FRESHNESS = [
-    {'days': 1, 'label': 'Today (Past 24 Hours)'},
+    {'days': 1, 'label': 'Today (24 Hours)'},
     {'days': 3, 'label': 'Past 3 Days'},
     {'days': 7, 'label': 'Past 7 Days (Recommended)'},
-    {'days': 14, 'label': 'Past 14 Days'},
     {'days': 30, 'label': 'Past 30 Days'},
 ]
 
@@ -407,7 +405,8 @@ def get_meta_options(db: Session) -> Dict[str, Any]:
                 work_modes.append(item.value)
         elif item.category == 'date_freshness':
             days = item.metadata_json.get('days') if item.metadata_json else int(item.value)
-            date_freshness.append({'days': days, 'label': item.label or f"Past {days} Days"})
+            if days in (1, 3, 7, 30):
+                date_freshness.append({'days': days, 'label': item.label or f"Past {days} Days"})
 
     # Ensure all categories are fully populated from MASTER_ROLE_TAXONOMY
     for cat, cat_roles in MASTER_ROLE_TAXONOMY.items():

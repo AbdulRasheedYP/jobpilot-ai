@@ -4,63 +4,56 @@
 [![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB.svg)](https://react.dev/)
-[![Tests](https://img.shields.io/badge/tests-47%2F47%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-68%2F68%20passed-brightgreen.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-> **Autonomous, ethical, self-hosted AI agent for end-to-end software engineering job discovery, profile matching, tailored resume generation, and automated applications.**
+> **Multi-user AI SaaS platform for verified real-time job discovery, deterministic 3-layer eligibility validation, CV-grounded profile matching, and direct employer application tracking.**
 
-JobPilot AI is an enterprise-grade personal agent designed to run 24/7 on private cloud infrastructure or local servers. It eliminates the tedious overhead of job applications while adhering to strict **Zero-Hallucination** rules, **deterministic decision scoring**, and **ethical web automation** policies.
+JobPilot AI eliminates fake listings, mock placeholders, and noisy job feeds. Each user creates an isolated SaaS account, uploads and confirms their CV facts, configures search criteria backed directly by real job APIs, and receives a strictly validated list of matching live jobs with direct official employer application links.
 
 ---
 
 ## 🌟 Key Engineering Highlights
 
-- **🛡️ Zero-Hallucination Policy:** Candidate CVs undergo structured extraction via LLMs (Google Gemini / Groq / Ollama), but all facts must be verified by the candidate before use. An AST-level anti-hallucination gate (`validate_anti_hallucination`) dynamically strips any unsupported skills or inflated claims before resume generation.
-- **⚖️ Deterministic Decision Engine:** Free of stochastic prompt guesswork. Features 4 strict eligibility gates (Company exclusion, Role suitability, Work mode / location, Sponsorship requirements) combined with a 100% weighted scoring algorithm (Skills 35%, Role Fit 25%, Experience 20%, Education 10%, Location 10%).
-- **🤖 Ethical & Safe Automation:** Auto-apply submits applications exclusively through permitted job sources and dedicated career portals. Safely halts upon encountering CAPTCHA, Cloudflare, or MFA challenges, marking the application as `MANUAL_ACTION_REQUIRED` without attempting to bypass security boundaries.
-- **🔄 Pluggable LLM Provider Layer:** Zero vendor lock-in. Switch seamlessly between Google Gemini (`gemini-2.5-flash`), Groq (`llama-3.3-70b-versatile`), and self-hosted Ollama (`llama3.2`) through clean dependency injection.
-- **⚡ 24/7 Background Orchestrator:** Distributed task scheduling backed by Celery and Redis. Handles continuous job ingestion, rate limiting, retry backoff, and periodic health checks with audit logging.
-- **📊 Real-Time Control Dashboard:** Single Page Application built with React and Tailwind CSS featuring executive KPI metrics, live application tracking, and real-time agent lifecycle controls (`Run`, `Pause`, `Resume`, `Stop`).
+- **🛡️ Zero-Hallucination Policy:** Candidate CVs (`.pdf`, `.docx`, `.txt`) are parsed into structured facts via LLMs (Google Gemini / Groq / Ollama) and stored cleanly (Cloudinary in cloud production, local fallback in dev). Every extracted skill, degree, and experience item must be confirmed by the candidate before matching or resume tailoring.
+- **🔎 3-Layer Job Validation Pipeline (`validated_only=true`):**
+  1. **Step 1 — Real URL & Search Criteria Gate:** Rejects mock/placeholder URLs via `is_valid_external_job_url`, verifies posting freshness (`1`, `3`, `7`, or `30` days), checks target roles, target cities/countries, remote/on-site mode, and excluded companies.
+  2. **Step 2 — Profile Eligibility Gate:** Checks candidate experience seniority tier (`fresher`, `junior`, `mid`, `senior`) and work authorization / sponsorship constraints.
+  3. **Step 3 — Weighted CV & Profile Match Score (`0–100%`):** Scores verified overlap across **Skills (40%)**, **Role Alignment (25%)**, **Experience Fit (15%)**, **Location & Mode (10%)**, and **Education (10%)**.
+- **🌐 Real & Paid Job Search APIs (Zero Mock Feeds):**
+  - **JSearch (RapidAPI):** LinkedIn, Indeed, Glassdoor, and ZipRecruiter live postings (`query`, `country`, `date_posted`, `work_from_home`).
+  - **SerpApi Google Jobs:** Naukri, Foundit, LinkedIn, and regional boards (`q`, `location`, `gl`, `tbs`).
+  - **Adzuna Official API:** Dynamic country routing (`in`, `us`, `gb`, `de`, `ca`, `au`, `sg`, `ae`) with `max_days_old`.
+  - **Free Live Feeds:** Remotive, RemoteOK, Arbeitnow, plus JobSpy aggregator fallback (`live_aggregator`).
+- **🔐 Multi-Tenant SaaS Isolation:** Sign-up (`POST /auth/register`) and login (`POST /auth/login`) with HS256 JWT tokens isolating profiles, CVs, preferences, matches, applications, and agent runs per user.
+- **📊 Modern Sidebar SaaS UI:** Responsive left-sidebar React + JavaScript SPA (`Dashboard`, `Profile & CV`, `Search Settings`, `Validated Jobs`, `Applications Tracker`) with real-time step-by-step match breakdowns and external apply link tracking.
 
 ---
 
-## 🏗️ Architecture & Data Flow
+## 🏗️ Cloud Architecture & Data Flow
 
 ```mermaid
 graph TD
-    User[Candidate] -->|Uploads CV & Preferences| API[FastAPI Gateway]
-    API -->|Extracts & Confirms Facts| DB[(PostgreSQL 16)]
-    
-    subgraph Discovery & Ingestion
-        Worker[Celery 24/7 Worker] -->|Fetch Listings| Sources[Job Sources / APIs]
-        Sources --> Normalize[Canonical URL & De-duplication]
+    User[Candidate Browser] -->|Vercel SPA| UI[React + Tailwind Dashboard]
+    UI -->|HTTPS REST + JWT| API[FastAPI on Render Docker]
+    API -->|SQLAlchemy 2.0| DB[(Neon Serverless PostgreSQL)]
+    API -->|CV Upload / Fetch| Cloud[(Cloudinary Raw Storage)]
+
+    subgraph Discovery & Real APIs
+        Agent[Agent Runner] -->|JSearch / SerpApi / Adzuna| Sources[Permitted Live Job APIs]
+        Agent -->|Remotive / RemoteOK / Arbeitnow / JobSpy| Sources
+        Sources --> Normalize[Canonical URL Check & Deduplication]
         Normalize --> DB
     end
-    
-    subgraph Decision & Scoring
-        DB --> Engine[Decision Engine]
-        Engine -->|Eligibility Gates| Gate{Pass Hard Gates?}
-        Gate -->|No| Reject[Mark REJECTED]
-        Gate -->|Yes| Score[Calculate 100% Weighted Score]
-        Score --> DB
+
+    subgraph 3-Layer Validation Engine
+        DB --> Step1[Step 1: Valid URL, Role, Location, Freshness]
+        Step1 -->|Pass| Step2[Step 2: Experience & Work Auth Gate]
+        Step2 -->|Pass| Step3[Step 3: 40/25/15/10/10 CV Match Score]
+        Step3 -->|Meets Threshold| Match[Validated Match + Official Apply URL]
     end
 
-    subgraph Preparation & Tailoring
-        Score -->|Match Score >= Threshold| Tailor[CV Tailor Engine]
-        Tailor --> Guard[Anti-Hallucination Guard]
-        Guard --> FormAnswer[Screening Q&A Engine]
-        FormAnswer --> PrepApp[Application Prepared]
-    end
-
-    subgraph Ethical Auto-Apply
-        PrepApp --> Policy[8-Point Policy Checker]
-        Policy --> Portal[Playwright / Portal Adapter]
-        Portal -->|CAPTCHA Detected| Halts[MANUAL_ACTION_REQUIRED]
-        Portal -->|Successful Submission| Confirmed[APPLIED_CONFIRMED]
-    end
-
-    Confirmed --> Dashboard[React KPI Dashboard]
-    Halts --> Dashboard
+    Match --> UI
 ```
 
 ---
@@ -69,70 +62,38 @@ graph TD
 
 | Layer | Technology | Purpose |
 |---|---|---|
-| **Frontend** | React 18, JavaScript (ES6+), Tailwind CSS, Lucide Icons, Vite | Single Page Dashboard with zero TypeScript overhead |
-| **Backend API** | Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0 | Async/sync high-performance RESTful API |
-| **Database** | PostgreSQL 16 (with JSONB & UUIDs), Alembic | Relational schema with full audit event logging |
-| **Background Queue** | Celery 5.4, Redis 7 (Alpine) | Distributed periodic tasks and application dispatchers |
-| **AI / LLM** | Google Gemini SDK, Groq SDK, Ollama | Structured CV parsing, ATS tailoring, answer generation |
-| **Automation** | Playwright, HTTPX | Career portal automation & in-process mock portal |
-| **DevOps / Proxy** | Docker, Docker Compose, Nginx, GitHub Actions | Multi-stage production containerization and CI pipeline |
+| **Frontend** | React 18, JavaScript (ES6+), Tailwind CSS, Lucide Icons, Vite (Vercel) | Multi-page Sidebar SaaS SPA (zero TypeScript overhead) |
+| **Backend API** | Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0 (Render Docker) | Multi-tenant REST API & validation engine |
+| **Database** | Neon Serverless PostgreSQL (with `JSONB` & UUIDs), Alembic | Relational & taxonomy storage with automatic SQLite fallback |
+| **File Storage** | Cloudinary (Raw PDF/DOCX/TXT) + local filesystem fallback | Cloud-persistent candidate CV storage |
+| **AI / LLM** | Google Gemini, Groq, OpenAI-compatible, Ollama | CV extraction, ATS tailoring, screening Q&A drafting |
+| **Job Feeds** | JSearch (RapidAPI), SerpApi Google Jobs, Adzuna, Remotive, RemoteOK, Arbeitnow, JobSpy | Real India & international live job ingestion |
+| **Background Queue** | Celery 5.4 + Redis 7 (optional worker deployment) | Asynchronous background sync and automation |
 
 ---
 
 ## 🚀 Quick Start
 
-### Option A: Run with Docker Compose (Recommended)
+### 1. Local Development Setup
 
-1. **Clone the repository:**
-   ```bash
-   git clone git@github.com:AbdulRasheedYP/jobpilot-ai.git
-   cd jobpilot-ai
-   ```
-
-2. **Configure environment:**
-   ```bash
-   cp .env.example .env
-   # Add your GEMINI_API_KEY or GROQ_API_KEY in .env
-   ```
-
-3. **Start the production stack:**
-   ```bash
-   docker compose -f docker-compose.prod.yml up -d --build
-   ```
-
-4. **Access the application:**
-   - **Frontend Dashboard:** [http://localhost](http://localhost)
-   - **Interactive API Docs (Swagger):** [http://localhost/docs](http://localhost/docs)
-   - **Backend Health Check:** [http://localhost/api/v1/health](http://localhost/api/v1/health)
-
----
-
-### Option B: Local Development Setup
-
-#### 1. Backend Setup
+#### Backend Setup
 ```bash
-# Create virtual environment
+git clone https://github.com/AbdulRasheedYP/jobpilot-ai.git
+cd jobpilot-ai
+
+cp .env.example .env
+# Configure DATABASE_URL, SECRET_KEY, GEMINI_API_KEY / GROQ_API_KEY,
+# and optional JSEARCH_RAPIDAPI_KEY / SERPAPI_API_KEY / ADZUNA_APP_ID / CLOUDINARY_*
+
 python3 -m venv .venv
 source .venv/bin/activate
-
-# Install dependencies
 pip install -r backend/requirements.txt
-playwright install --with-deps chromium
 
-# Run database migrations
 alembic upgrade head
-
-# Start FastAPI server
 uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-#### 2. Start Celery Worker (in a separate terminal)
-```bash
-source .venv/bin/activate
-celery -A backend.app.workers.celery_app worker --loglevel=info
-```
-
-#### 3. Frontend Setup (in a separate terminal)
+#### Frontend Setup (in a separate terminal)
 ```bash
 cd frontend
 npm install
@@ -140,67 +101,53 @@ npm run dev
 # Vite runs at http://localhost:5173
 ```
 
+### 2. Cloud Production Deployment (Render + Vercel + Neon + Cloudinary)
+- **Database:** Provision a **Neon PostgreSQL** database and set `DATABASE_URL` (uses `connect_timeout=15` for smooth scale-to-zero wakeups).
+- **Backend (Render):** Blueprint defined in [`render.yaml`](file:///home/rasheed/Documents/jobpilot-ai/render.yaml) (`backend/Dockerfile`). Set `DATABASE_URL`, `SECRET_KEY`, `GEMINI_API_KEY`, `CLOUDINARY_*`, `ALLOWED_CORS_ORIGINS`, and job search API keys (`JSEARCH_RAPIDAPI_KEY`, `SERPAPI_API_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`).
+- **Frontend (Vercel):** Configured via [`vercel.json`](file:///home/rasheed/Documents/jobpilot-ai/vercel.json). Set `VITE_API_URL` to your Render backend URL.
+
 ---
 
 ## 🧪 Testing & Verification
 
-The test suite covers end-to-end functionality including URL canonicalization, ATS anti-hallucination verification, JWT authentication, Celery tasks, matching scoring algorithms, and automated mock submissions.
-
 ```bash
-# Run backend test suite
+# Run full backend Pytest suite (uses isolated in-memory SQLite automatically)
 .venv/bin/pytest backend/tests/ -v
 
-# Run frontend production build test
+# Run frontend production bundle check
 npm run build --prefix frontend
 ```
 
-**Results:**
-```text
-backend/tests/test_adapters.py ......................... PASSED [ 14%]
-backend/tests/test_agent.py ............................ PASSED [ 19%]
-backend/tests/test_applications.py ..................... PASSED [ 23%]
-backend/tests/test_auth.py ............................. PASSED [ 36%]
-backend/tests/test_auto_apply.py ....................... PASSED [ 44%]
-backend/tests/test_celery.py ........................... PASSED [ 51%]
-backend/tests/test_health.py ........................... PASSED [ 53%]
-backend/tests/test_jobs.py ............................. PASSED [ 57%]
-backend/tests/test_llm_provider.py ..................... PASSED [ 63%]
-backend/tests/test_matching.py ......................... PASSED [ 72%]
-backend/tests/test_models.py ........................... PASSED [ 76%]
-backend/tests/test_preferences.py ...................... PASSED [ 80%]
-backend/tests/test_profile.py .......................... PASSED [ 87%]
-backend/tests/test_resumes.py .......................... PASSED [ 95%]
-backend/tests/test_sources.py .......................... PASSED [100%]
-
-============================== 47 passed in 6.38s ==============================
-✓ built frontend in 1.46s (0 errors)
-```
+Latest verified results:
+- **Backend Pytest (`backend/tests/`):** `68 passed` across 19 test modules (`test_adapters.py`, `test_agent.py`, `test_applications.py`, `test_auth.py`, `test_auto_apply.py`, `test_celery.py`, `test_health.py`, `test_jobs.py`, `test_llm_provider.py`, `test_matching.py`, `test_meta.py`, `test_models.py`, `test_preferences.py`, `test_profile.py`, `test_profile_autofill.py`, `test_ranking_and_security.py`, `test_resumes.py`, `test_saas_validation.py`, `test_sources.py`).
+- **Frontend Production Build (`vite build`):** `0 errors`.
 
 ---
 
-## 📡 API Endpoints Overview
+## 📡 API Endpoints Overview (`/api/v1`)
 
 | Category | Method | Endpoint | Description |
 |---|---|---|---|
-| **Health** | `GET` | `/api/v1/health` | Service and database health status |
-| **Authentication** | `POST` | `/api/v1/auth/login` | Single-user OAuth2 password flow & JWT generation |
+| **Health** | `GET` | `/api/v1/health` | Service, database, and LLM health check |
+| **Authentication** | `POST` | `/api/v1/auth/register` | Create isolated SaaS candidate account + JWT |
+| | `POST` | `/api/v1/auth/login` | Authenticate user and issue HS256 JWT |
+| | `GET` | `/api/v1/auth/me` | Get authenticated user summary |
+| **Taxonomy** | `GET` | `/api/v1/meta/options` | Dynamic roles, locations, skills, work modes, freshness |
 | **Profile & CV** | `GET, PUT` | `/api/v1/profile` | Manage verified candidate profile |
-| | `POST` | `/api/v1/resumes` | Upload candidate CV (`.pdf`, `.docx`, `.txt`) |
+| | `POST` | `/api/v1/resumes` (`/upload`) | Upload candidate CV (`.pdf`, `.docx`, `.txt`) |
 | | `PUT` | `/api/v1/resumes/{id}/confirm` | Zero-Hallucination confirmation gate |
-| **Preferences** | `GET, PUT` | `/api/v1/preferences` | Configure target roles, locations, minimum score |
-| **Discovery** | `GET, PATCH`| `/api/v1/sources` | Enable/disable permitted job sources |
-| | `GET` | `/api/v1/jobs` | Paginated discovered job listings |
-| | `POST` | `/api/v1/jobs/sync` | Trigger asynchronous job ingestion |
-| **Matching** | `GET` | `/api/v1/matches` | Filter scored matches by minimum score / status |
-| | `POST` | `/api/v1/matches/evaluate` | Run deterministic decision engine on active jobs |
-| **Applications** | `POST` | `/api/v1/applications/prepare`| Generate tailored ATS resume & screening Q&As |
-| | `POST` | `/api/v1/applications/{id}/submit`| Submit single application via verified portal adapter |
-| | `POST` | `/api/v1/applications/auto-apply/run`| Execute batch auto-apply for eligible jobs |
-| **Agent Ops** | `GET` | `/api/v1/agent/dashboard` | Aggregated KPI metrics & recent activity feed |
-| | `POST` | `/api/v1/agent/run` | Launch full autonomous cycle |
-| | `POST` | `/api/v1/agent/pause` | Pause active autonomous run |
-| | `POST` | `/api/v1/agent/resume` | Resume paused run |
-| | `POST` | `/api/v1/agent/stop` | Gracefully terminate agent run |
+| **Preferences** | `GET, PUT` | `/api/v1/preferences` | Save roles, locations, work mode, experience, freshness |
+| **Discovery** | `GET, PATCH` | `/api/v1/sources` | Inspect/toggle permitted job sources |
+| | `GET` | `/api/v1/jobs` | Paginated jobs (`validated_only`, `min_score`, `sort_by`) |
+| | `POST` | `/api/v1/jobs/sync` | Trigger live job ingestion across enabled sources |
+| **Matching** | `GET` | `/api/v1/matches` | Paginated candidate match evaluations |
+| | `POST` | `/api/v1/matches/evaluate` | Run 3-layer decision engine on active jobs |
+| **Applications** | `POST` | `/api/v1/applications/mark-applied` | Track direct external application submission |
+| | `POST` | `/api/v1/applications/prepare` | Generate tailored ATS CV & screening Q&As |
+| | `POST` | `/api/v1/applications/{id}/submit` | Execute portal submission when permitted |
+| **Agent Ops** | `GET` | `/api/v1/agent/dashboard` | Real-time KPI metrics & recent activity feed |
+| | `POST` | `/api/v1/agent/run` | Execute full Discovery -> Match -> Prep cycle |
+| | `POST` | `/api/v1/agent/runs/{id}/pause\|resume\|stop` | Lifecycle controls for agent runs |
 
 ---
 
@@ -209,46 +156,42 @@ backend/tests/test_sources.py .......................... PASSED [100%]
 ```text
 jobpilot-ai/
 ├── backend/
+│   ├── alembic/                   # Alembic database migrations
 │   ├── app/
-│   │   ├── adapters/          # Job source & portal automation adapters
-│   │   ├── api/v1/            # FastAPI REST endpoints
-│   │   ├── core/              # Config, database, security, and LLM providers
-│   │   ├── models/            # SQLAlchemy 2.0 ORM models
-│   │   ├── schemas/           # Pydantic v2 request/response schemas
-│   │   ├── services/          # Decision engine, CV tailor, auto-apply policy
-│   │   └── workers/           # Celery application & asynchronous tasks
-│   ├── tests/                 # Full Pytest test suite (47 tests)
-│   ├── Dockerfile             # Multi-stage production Python build
-│   └── requirements.txt
+│   │   ├── adapters/
+│   │   │   ├── automation/        # Playwright portal executor
+│   │   │   └── sources/           # jsearch, serpapi_jobs, adzuna, remotive, remoteok, arbeitnow, live_aggregator
+│   │   ├── api/v1/endpoints/      # FastAPI SaaS endpoints (auth, profile, resumes, preferences, jobs, matches, applications, agent, sources, meta)
+│   │   ├── core/                  # Config (.env), Neon/SQLite DB engine, JWT security
+│   │   ├── models/                # SQLAlchemy 2.0 ORM models & MasterLookup taxonomy
+│   │   ├── schemas/               # Pydantic v2 request/response contracts
+│   │   ├── services/              # matching_engine, cv_extractor, cv_tailor, lookup_service, storage_service, agent_service
+│   │   └── workers/               # Celery app & scheduled tasks
+│   ├── tests/                     # 19 Pytest modules (68 tests)
+│   └── Dockerfile                 # Production container image for Render
 ├── frontend/
-│   ├── src/
-│   │   ├── App.jsx            # React dashboard SPA with KPI tracker
-│   │   ├── main.jsx           # App entrypoint
-│   │   └── index.css          # Tailwind CSS styles
-│   ├── Dockerfile             # Nginx-served static React build
-│   └── package.json
-├── nginx/
-│   └── default.conf           # Reverse proxy configuration
-├── scripts/
-│   ├── backup_db.sh           # Automated PostgreSQL backup script
-│   └── git_commit.sh          # Git author/committer schedule helper
-├── docs/                      # Architectural specifications & decision engine rules
-├── docker-compose.prod.yml    # Full production container composition
-└── README.md
+│   └── src/
+│       ├── api/client.js          # Axios HTTP + JWT interceptor client
+│       ├── components/
+│       │   ├── agent/             # AgentSettingsTab (API-aligned search filters)
+│       │   ├── applications/      # ApplicationsTab tracker
+│       │   ├── auth/              # AuthPage login & registration
+│       │   ├── jobs/              # JobsTab (validated listings + step audit badges)
+│       │   ├── layout/            # Navbar sidebar, ErrorBoundary, Toast
+│       │   ├── modals/            # ApplicationDetailModal
+│       │   ├── overview/          # OverviewTab (Dashboard KPIs & quick launch)
+│       │   └── profile/           # ProfileTab (CV upload & fact confirmation)
+│       └── App.jsx                # Root SaaS shell & state coordination
+├── docs/                          # Authoritative specifications (MVP, ARCHITECTURE, DECISION_ENGINE, DATABASE, API_SPECIFICATION)
+├── render.yaml                    # Render Blueprint for backend deployment
+├── vercel.json                    # Vercel rewrite & build config for frontend
+└── .env.example                   # Documented environment variable template
 ```
 
 ---
 
 ## ⚖️ Ethical Guidelines & Responsible Use
 
-JobPilot AI adheres strictly to responsible web automation standards:
-1. **Respect for Platform Boundaries:** Submissions are performed only on employer portals that permit direct candidate applications or via official APIs.
-2. **No CAPTCHA Bypass:** When a bot challenge or multi-factor authentication is detected, JobPilot AI immediately halts and alerts the user (`MANUAL_ACTION_REQUIRED`).
-3. **Strict Truthfulness:** The candidate's real qualifications, work history, and skills are never altered, exaggerated, or fabricated.
-4. **Rate Limiting & Politeness:** Request intervals and concurrency are strictly capped to prevent undue load on public job portals.
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+1. **Zero Fabrication:** Candidate skills, experience, education, and metrics are never fabricated or embellished.
+2. **Real Jobs Only:** `mock_portal` is disabled by default; placeholder or internal localhost URLs are blocked from live feeds.
+3. **Respect for Platform Boundaries:** Direct apply opens verified employer links for candidate submission; auto-apply halts cleanly on CAPTCHA/MFA (`MANUAL_ACTION_REQUIRED`) without attempting any bypass.

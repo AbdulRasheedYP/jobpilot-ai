@@ -31,6 +31,8 @@ class ArbeitnowAdapter(JobSourceAdapter):
         search_term: str = "Python",
         location: Optional[str] = None,
         page: int = 1,
+        posted_within_days: Optional[int] = None,
+        remote_only: bool = False,
     ) -> List[JobPayload]:
         jobs: List[JobPayload] = []
         seen_ids = set()
@@ -64,6 +66,8 @@ class ArbeitnowAdapter(JobSourceAdapter):
                         seen_ids.add(ext_id)
 
                         is_remote = bool(item.get("remote", False))
+                        if remote_only and not is_remote:
+                            continue
                         job_location = item.get("location", "Remote" if is_remote else "Unknown")
 
                         content_to_match = f"{title} {' '.join(tags)} {clean_desc[:1000]}".lower()

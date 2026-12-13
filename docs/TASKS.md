@@ -63,6 +63,14 @@
 -   [x] Test recovery after restart.
 -   [x] Back up the database and CV files.
 
+## Phase 8 --- Multi-User SaaS, Cloud Deployment & Real Job APIs
+
+-   [x] Implement multi-user `/auth/register`, `/auth/login`, and `user_profile_id` data isolation.
+-   [x] Deploy frontend on Vercel (`vercel.json`), backend on Render Docker (`render.yaml`), DB on Neon PostgreSQL, and CVs on Cloudinary.
+-   [x] Enforce 3-layer validation pipeline (`validated_only=true`) with zero mock data (`mock_portal` disabled).
+-   [x] Refactor UI with responsive left sidebar and dedicated `Dashboard` tab (`OverviewTab`).
+-   [x] Align Search Settings fields 1:1 with real/paid job APIs (`JSearch`, `SerpApi` Google Jobs, `Adzuna`, `Remotive`, `RemoteOK`, `Arbeitnow`, `JobSpy`) and expose Experience Level selector.
+
 ## Development rule
 
 Complete and test each phase before moving to the next. Start with one

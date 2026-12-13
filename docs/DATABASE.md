@@ -1,8 +1,8 @@
 # JobPilot AI --- Concrete Database Specification
 
-**Version:** 1.1  
-**Status:** Approved  
-**Database:** PostgreSQL 15+ / 16  
+**Version:** 2.0 (SaaS Cloud Schema)  
+**Status:** Active  
+**Database:** Neon Serverless PostgreSQL 15+ / 16 (with local SQLite fallback)  
 **ORM & Migrations:** SQLAlchemy 2.0 (Declarative Base) + Alembic  
 **Related Documents:** [ARCHITECTURE.md](file:///home/rasheed/Documents/jobpilot-ai/docs/ARCHITECTURE.md), [MVP.md](file:///home/rasheed/Documents/jobpilot-ai/docs/MVP.md), [API_SPECIFICATION.md](file:///home/rasheed/Documents/jobpilot-ai/docs/API_SPECIFICATION.md)
 
@@ -14,7 +14,7 @@
 2. **Timestamps:** All tables include timezone-aware `created_at` (`TIMESTAMP WITH TIME ZONE`, default `now()`). Modifiable entities include `updated_at` (with auto-update triggers).
 3. **Foreign Keys:** Enforce referential integrity with explicit `ON DELETE CASCADE` or `ON DELETE SET NULL` constraints.
 4. **JSONB Columns:** Use PostgreSQL `JSONB` for flexible structured objects (e.g., skills list, score breakdown, extracted CV facts).
-5. **No Passwords/Secrets:** Private CV files are stored in the filesystem (`storage/resumes/`); database stores only local paths and hashes.
+5. **No Passwords/Secrets:** Uploaded CV binaries are stored on Cloudinary (`STORAGE_BACKEND=cloudinary`) or local fallback (`storage/resumes/`); database stores only storage URLs/paths and hashes.
 
 ---
 
@@ -102,12 +102,13 @@ CREATE TABLE job_preferences (
     user_profile_id UUID UNIQUE NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,
     target_roles JSONB DEFAULT '["Python Developer", "Backend Developer"]'::jsonb NOT NULL,
     target_countries JSONB DEFAULT '["India", "Remote"]'::jsonb NOT NULL,
-    work_modes JSONB DEFAULT '["remote", "hybrid", "onsite"]'::jsonb NOT NULL,
+    work_modes JSONB DEFAULT '["remote", "onsite"]'::jsonb NOT NULL,
     experience_levels JSONB DEFAULT '["fresher", "junior", "trainee"]'::jsonb NOT NULL,
     min_salary INTEGER,
     max_salary INTEGER,
     currency VARCHAR(10) DEFAULT 'INR',
-    min_match_score INTEGER DEFAULT 65 NOT NULL,
+    min_match_score INTEGER DEFAULT 70 NOT NULL,
+    posted_within_days INTEGER,
     auto_apply_enabled BOOLEAN DEFAULT FALSE NOT NULL,
     daily_application_limit INTEGER DEFAULT 5 NOT NULL,
     weekly_application_limit INTEGER DEFAULT 25 NOT NULL,
@@ -123,7 +124,7 @@ Job boards and API feeds configuration.
 CREATE TABLE job_sources (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(100) NOT NULL,
-    code VARCHAR(50) UNIQUE NOT NULL,              -- e.g. 'arbeitnow', 'adzuna', 'mock_portal'
+    code VARCHAR(50) UNIQUE NOT NULL,              -- e.g. 'jsearch', 'serpapi', 'adzuna', 'remotive', 'remoteok', 'arbeitnow'
     adapter_class VARCHAR(100) NOT NULL,
     is_enabled BOOLEAN DEFAULT TRUE NOT NULL,
     permits_auto_apply BOOLEAN DEFAULT FALSE NOT NULL,
@@ -187,7 +188,7 @@ CREATE TABLE job_matches (
     eligibility_passed BOOLEAN NOT NULL,
     eligibility_details JSONB NOT NULL,            -- Detailed results of each hard check
     overall_score FLOAT NOT NULL,                  -- Weighted score (0.0 to 100.0)
-    score_breakdown JSONB NOT NULL,                -- Skills 35%, Role 25%, Exp 20%, etc.
+    score_breakdown JSONB NOT NULL,                -- Skills 40%, Role 25%, Exp 15%, Location 10%, Education 10%
     matched_skills JSONB DEFAULT '[]'::jsonb,
     missing_skills JSONB DEFAULT '[]'::jsonb,
     decision_reasons JSONB DEFAULT '[]'::jsonb NOT NULL,
@@ -263,4 +264,20 @@ CREATE TABLE agent_events (
     timestamp TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL
 );
 CREATE INDEX idx_agent_events_run ON agent_events(agent_run_id, timestamp);
+```
+
+### 3.12 `master_lookups`
+Dynamic reference taxonomy for Search Settings and autocomplete (`role`, `skill`, `location`, `work_mode`, `date_freshness`).
+```sql
+CREATE TABLE master_lookups (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    category VARCHAR(50) NOT NULL,
+    value VARCHAR(100) NOT NULL,
+    label VARCHAR(150),
+    sort_order INTEGER DEFAULT 0,
+    is_active BOOLEAN DEFAULT TRUE,
+    metadata_json JSON DEFAULT '{}',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL
+);
+CREATE INDEX ix_master_lookups_category ON master_lookups(category);
 ```

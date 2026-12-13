@@ -17,6 +17,24 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_SOURCES = [
     {
+        "name": "JSearch Live Jobs (Google/LinkedIn/Indeed)",
+        "code": "jsearch",
+        "adapter_class": "JSearchAdapter",
+        "is_enabled": True,
+        "permits_auto_apply": False,
+        "rate_limit_per_minute": 30,
+        "config": {},
+    },
+    {
+        "name": "SerpApi Google Jobs Feed",
+        "code": "serpapi",
+        "adapter_class": "SerpApiGoogleJobsAdapter",
+        "is_enabled": True,
+        "permits_auto_apply": False,
+        "rate_limit_per_minute": 30,
+        "config": {},
+    },
+    {
         "name": "Remotive Official Feed",
         "code": "remotive",
         "adapter_class": "RemotiveAdapter",
@@ -44,21 +62,21 @@ DEFAULT_SOURCES = [
         "config": {},
     },
     {
-        "name": "Live Indeed & LinkedIn Feed",
+        "name": "Adzuna Official Jobs API",
+        "code": "adzuna",
+        "adapter_class": "AdzunaAdapter",
+        "is_enabled": True,
+        "permits_auto_apply": False,
+        "rate_limit_per_minute": 20,
+        "config": {},
+    },
+    {
+        "name": "Live Indeed & LinkedIn Scraper",
         "code": "live_aggregator",
         "adapter_class": "LiveJobAggregatorAdapter",
         "is_enabled": True,
         "permits_auto_apply": False,
         "rate_limit_per_minute": 15,
-        "config": {},
-    },
-    {
-        "name": "Adzuna Developer API",
-        "code": "adzuna",
-        "adapter_class": "AdzunaAdapter",
-        "is_enabled": False,
-        "permits_auto_apply": False,
-        "rate_limit_per_minute": 20,
         "config": {},
     },
     {
@@ -147,6 +165,8 @@ async def ingest_jobs_from_source(
     source: JobSource,
     search_query: str = "Python",
     location: Optional[str] = None,
+    posted_within_days: Optional[int] = None,
+    remote_only: bool = False,
 ) -> JobSyncResponse:
     """
     Fetches raw listings via adapter, deduplicates against existing records,
@@ -156,6 +176,8 @@ async def ingest_jobs_from_source(
     fetched_payloads = await adapter.fetch_jobs(
         search_term=search_query,
         location=location,
+        posted_within_days=posted_within_days,
+        remote_only=remote_only,
     )
 
     new_count = 0
