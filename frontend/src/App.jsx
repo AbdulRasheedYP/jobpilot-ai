@@ -91,8 +91,6 @@ export default function App() {
             fileInputRef={ws.fileInputRef}
             uploadingResume={ws.uploadingResume}
             handleUploadCV={ws.handleUploadCV}
-            handleConfirmResume={ws.handleConfirmResume}
-            confirmingResume={ws.confirmingResume}
             handleSaveProfile={ws.handleSaveProfile}
             savingProfile={ws.savingProfile}
             setActiveTab={ws.setActiveTab}

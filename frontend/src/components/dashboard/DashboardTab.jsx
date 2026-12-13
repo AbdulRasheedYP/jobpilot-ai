@@ -27,9 +27,9 @@ export default function DashboardTab({
     if (!stepStatus.hasCv) {
       return {
         step: 1,
-        title: 'Step 1: Upload & Confirm Your CV',
-        description: 'Start by uploading your PDF or DOCX resume. We extract your real skills and experience with zero fabrication.',
-        cta: 'Upload CV & Setup Profile',
+        title: 'Step 1: Upload & Verify Your CV',
+        description: 'Upload your PDF or DOCX resume, review extracted facts, and click Save & Verify Profile.',
+        cta: 'Setup CV & Profile',
         tab: 'profile',
         icon: Upload,
       };
@@ -72,7 +72,7 @@ export default function DashboardTab({
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2 mb-6 text-xs font-semibold text-slate-700">
             <span className={`px-3 py-1.5 rounded-full ${stepStatus.hasCv ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
-              ① Upload &amp; Confirm CV
+              ① Save &amp; Verify Profile
             </span>
             <span className="text-slate-300">→</span>
             <span className={`px-3 py-1.5 rounded-full ${stepStatus.hasSearch ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>

@@ -160,54 +160,67 @@ def get_or_create_company(db: Session, name: str) -> Company:
     return company
 
 
-async def ingest_jobs_from_source(
+def upsert_jobs_batch(
     db: Session,
-    source: JobSource,
-    search_query: str = "Python",
-    location: Optional[str] = None,
-    posted_within_days: Optional[int] = None,
-    remote_only: bool = False,
-) -> JobSyncResponse:
+    fetched_items: List[Tuple[JobSource, Any]],
+) -> Tuple[int, int, int, List[uuid.UUID]]:
     """
-    Fetches raw listings via adapter, deduplicates against existing records,
-    and upserts into the database.
+    Validate, deduplicate in memory, and batch-upsert fetched jobs in a single transaction.
+    Eliminates N+1 company/job queries and prevents duplicate-URL conflicts across concurrent APIs.
     """
-    adapter = get_source_adapter(source.code, config=source.config)
-    fetched_payloads = await adapter.fetch_jobs(
-        search_term=search_query,
-        location=location,
-        posted_within_days=posted_within_days,
-        remote_only=remote_only,
-    )
-
-    new_count = 0
-    updated_count = 0
+    unique_items: List[Tuple[JobSource, Any, str]] = []
+    seen_canon = set()
+    seen_src_ext = set()
     skipped_count = 0
-    touched_jobs: List[Job] = []
 
-    for p in fetched_payloads:
-        if source.code != "mock_portal" and not is_valid_external_job_url(p.application_url):
+    for source, payload in fetched_items:
+        if source.code != "mock_portal" and not is_valid_external_job_url(payload.application_url):
             skipped_count += 1
             continue
 
-        canon_url = p.canonical_url or normalize_url(p.application_url)
+        canon_url = payload.canonical_url or normalize_url(payload.application_url)
+        src_ext_key = (source.id, payload.external_id)
+        if canon_url in seen_canon or src_ext_key in seen_src_ext:
+            continue
 
-        # Duplicate check: by canonical URL or (source_id, external_id)
-        existing = (
-            db.query(Job)
-            .filter(
-                or_(
-                    Job.canonical_url == canon_url,
-                    (Job.source_id == source.id) & (Job.external_id == p.external_id),
-                )
+        seen_canon.add(canon_url)
+        seen_src_ext.add(src_ext_key)
+        unique_items.append((source, payload, canon_url))
+
+    if not unique_items:
+        return 0, 0, skipped_count, []
+
+    canon_urls = [c for _, _, c in unique_items]
+    existing_jobs = db.query(Job).filter(Job.canonical_url.in_(canon_urls)).all()
+    by_canon = {j.canonical_url: j for j in existing_jobs}
+
+    # Resolve companies via in-session cache
+    company_names = {p.company_name.strip() for _, p, _ in unique_items if p.company_name}
+    existing_companies = db.query(Company).filter(Company.name.in_(list(company_names))).all() if company_names else []
+    company_cache = {c.name: c for c in existing_companies}
+
+    new_count = 0
+    updated_count = 0
+    touched_jobs: List[Job] = []
+
+    for source, p, canon_url in unique_items:
+        existing = by_canon.get(canon_url)
+        if not existing:
+            existing = (
+                db.query(Job)
+                .filter((Job.source_id == source.id) & (Job.external_id == p.external_id))
+                .first()
             )
-            .first()
-        )
 
-        company = get_or_create_company(db, p.company_name)
+        clean_company = (p.company_name or "Unknown Company").strip()
+        company = company_cache.get(clean_company)
+        if not company:
+            company = Company(id=uuid.uuid4(), name=clean_company)
+            db.add(company)
+            db.flush()
+            company_cache[clean_company] = company
 
         if existing:
-            # Update existing listing status and fields
             existing.title = p.title
             existing.description = p.description
             existing.location = p.location
@@ -221,7 +234,6 @@ async def ingest_jobs_from_source(
             updated_count += 1
             touched_jobs.append(existing)
         else:
-            # Insert new job
             new_job = Job(
                 id=uuid.uuid4(),
                 source_id=source.id,
@@ -245,11 +257,37 @@ async def ingest_jobs_from_source(
                 is_active=True,
             )
             db.add(new_job)
+            by_canon[canon_url] = new_job
             new_count += 1
             touched_jobs.append(new_job)
 
     db.commit()
+    return new_count, updated_count, skipped_count, [j.id for j in touched_jobs if j.id]
 
+
+async def ingest_jobs_from_source(
+    db: Session,
+    source: JobSource,
+    search_query: str = "Python",
+    location: Optional[str] = None,
+    posted_within_days: Optional[int] = None,
+    remote_only: bool = False,
+) -> JobSyncResponse:
+    """
+    Fetch raw listings via a single adapter, deduplicate against existing records,
+    and upsert in one transaction.
+    """
+    adapter = get_source_adapter(source.code, config=source.config)
+    fetched_payloads = await adapter.fetch_jobs(
+        search_term=search_query,
+        location=location,
+        posted_within_days=posted_within_days,
+        remote_only=remote_only,
+    )
+    new_count, updated_count, skipped_count, touched_ids = upsert_jobs_batch(
+        db=db,
+        fetched_items=[(source, p) for p in fetched_payloads],
+    )
     return JobSyncResponse(
         status="completed",
         source_code=source.code,
@@ -257,8 +295,72 @@ async def ingest_jobs_from_source(
         new_jobs=new_count,
         updated_jobs=updated_count,
         skipped_jobs=skipped_count,
-        touched_job_ids=[j.id for j in touched_jobs if j.id],
+        touched_job_ids=touched_ids,
     )
+
+
+async def discover_and_ingest_concurrent(
+    db: Session,
+    sources: List[JobSource],
+    search_terms: List[str],
+    locations: List[Optional[str]],
+    posted_within_days: Optional[int] = None,
+    remote_only: bool = False,
+    onsite_only: bool = False,
+    max_concurrency: int = 8,
+    per_call_timeout: float = 15.0,
+) -> Tuple[int, int, List[uuid.UUID]]:
+    """
+    Execute external job API fetches concurrently with bounded parallelism and timeouts,
+    then persist all unique results in one atomic database upsert batch.
+    """
+    import asyncio
+    import logging
+
+    log = logging.getLogger(__name__)
+    semaphore = asyncio.Semaphore(max_concurrency)
+    fetch_jobs_tasks = []
+    task_sources: List[JobSource] = []
+
+    async def _bounded_fetch(src: JobSource, term: str, loc: Optional[str]):
+        adapter = get_source_adapter(src.code, config=src.config)
+        async with semaphore:
+            return await asyncio.wait_for(
+                adapter.fetch_jobs(
+                    search_term=term,
+                    location=loc,
+                    posted_within_days=posted_within_days,
+                    remote_only=remote_only,
+                ),
+                timeout=per_call_timeout,
+            )
+
+    for src in sources:
+        if onsite_only and src.code in ("remotive", "remoteok"):
+            continue
+        for term in search_terms:
+            for loc in locations:
+                task_sources.append(src)
+                fetch_jobs_tasks.append(_bounded_fetch(src, term, loc))
+
+    if not fetch_jobs_tasks:
+        return 0, 0, []
+
+    results = await asyncio.gather(*fetch_jobs_tasks, return_exceptions=True)
+
+    all_fetched: List[Tuple[JobSource, Any]] = []
+    total_fetched = 0
+    for src, res in zip(task_sources, results):
+        if isinstance(res, Exception):
+            log.warning(f"Concurrent fetch failed/timed out on {src.code}: {res}")
+            continue
+        if res:
+            total_fetched += len(res)
+            for payload in res:
+                all_fetched.append((src, payload))
+
+    new_count, _, _, touched_ids = upsert_jobs_batch(db=db, fetched_items=all_fetched)
+    return total_fetched, new_count, touched_ids
 
 
 def _apply_job_filters(

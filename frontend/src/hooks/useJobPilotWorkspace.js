@@ -350,32 +350,6 @@ export function useJobPilotWorkspace(showToast) {
     }
   };
 
-  const handleConfirmResume = async (resumeId) => {
-    if (!resumeId) return;
-    setConfirmingResume(true);
-    try {
-      const res = await authFetch(`/resumes/${resumeId}/confirm`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          confirmed_skills: profileForm.skills || [],
-          confirmed_education: profileForm.education || [],
-          confirmed_experience: profileForm.experience || [],
-        }),
-      });
-      if (res && res.ok) {
-        showToast('CV facts confirmed and verified! Next, configure your Search Criteria.', 'success');
-        await Promise.all([fetchResumes(), fetchProfile()]);
-      } else {
-        const err = await res?.json().catch(() => ({}));
-        showToast(err?.detail || 'Failed to confirm CV facts.', 'error');
-      }
-    } catch (err) {
-      showToast('Error confirming CV: ' + err.message, 'error');
-    } finally {
-      setConfirmingResume(false);
-    }
-  };
-
   const handleSaveProfile = async () => {
     setSavingProfile(true);
     try {
@@ -383,14 +357,38 @@ export function useJobPilotWorkspace(showToast) {
         method: 'PUT',
         body: JSON.stringify(profileForm),
       });
-      if (res && res.ok) {
-        if (profileForm.email) localStorage.setItem('jobpilot_email', profileForm.email);
-        showToast('Profile updated successfully!', 'success');
-        await fetchProfile();
-      } else {
+
+      if (!res || !res.ok) {
         const err = await res?.json().catch(() => ({}));
         showToast(err.detail || 'Failed to save profile.', 'error');
+        return;
       }
+
+      if (profileForm.email) {
+        localStorage.setItem('jobpilot_email', profileForm.email);
+      }
+
+      // Unified Step 1 flow: confirm extracted CV facts seamlessly on Save
+      let verifiedCv = false;
+      if (selectedResume && selectedResume.parsed_facts?.status !== 'confirmed') {
+        const confirmRes = await authFetch(`/resumes/${selectedResume.id}/confirm`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            confirmed_skills: profileForm.skills || [],
+            confirmed_education: profileForm.education || [],
+            confirmed_experience: profileForm.experience || [],
+          }),
+        });
+        verifiedCv = Boolean(confirmRes && confirmRes.ok);
+      }
+
+      showToast(
+        verifiedCv
+          ? 'Profile saved & CV facts verified! Ready for Step 2: Search Setup.'
+          : 'Profile saved successfully!',
+        'success'
+      );
+      await Promise.all([fetchProfile(), fetchResumes()]);
     } catch (err) {
       showToast('Error saving profile: ' + err.message, 'error');
     } finally {
@@ -652,7 +650,6 @@ export function useJobPilotWorkspace(showToast) {
     fetchRunsAndLogs,
     handleToggleValidatedOnly,
     handleUploadCV,
-    handleConfirmResume,
     handleSaveProfile,
     handleSavePreferences,
     handleSaveAndTriggerAgent,

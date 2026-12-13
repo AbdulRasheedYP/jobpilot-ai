@@ -4,7 +4,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![PostgreSQL](https://img.shields.io/badge/Neon-PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://neon.tech/)
-[![Tests](https://img.shields.io/badge/Pytest-69%2F69%20Passed-10B981)](#testing)
+[![Tests](https://img.shields.io/badge/Pytest-70%2F70%20Passed-10B981)](#testing)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B)](https://opensource.org/licenses/MIT)
 
 **Multi-tenant SaaS platform for real-time job discovery, deterministic 3-layer eligibility validation, and CV-grounded application tracking — built with zero mock data and zero AI hallucination.**
@@ -78,7 +78,7 @@ jobpilot-ai/
 │   │   ├── schemas/              # Pydantic v2 contracts
 │   │   ├── services/             # Validation engine, CV parser, storage, agent runner
 │   │   └── workers/              # Celery async worker setup
-│   ├── tests/                    # Automated test suite (69 tests across 19 modules)
+│   ├── tests/                    # Automated test suite (70 tests across 19 modules)
 │   └── Dockerfile
 ├── frontend/
 │   └── src/
@@ -123,7 +123,7 @@ cd frontend && npm install && npm run dev
 npm run build --prefix frontend
 ```
 
-Verified status: **`69 passed`** (Backend Pytest) | **`0 errors`** (Vite Production Build).
+Verified status: **`70 passed`** (Backend Pytest) | **`0 errors`** (Vite Production Build).
 
 ---
 

@@ -31,17 +31,11 @@ async def test_agent_full_cycle_run(async_client: AsyncClient, auth_headers: dic
         },
     )
 
-    mock_sync = JobSyncResponse(
-        status="completed",
-        source_code="remotive",
-        total_fetched=2,
-        new_jobs=0,
-        updated_jobs=2,
-        skipped_jobs=0,
-    )
-
     # 1. Start agent run (mock live external network calls so CI/offline tests stay deterministic)
-    with patch("backend.app.services.agent_service.ingest_jobs_from_source", new=AsyncMock(return_value=mock_sync)):
+    with patch(
+        "backend.app.services.agent_service.discover_and_ingest_concurrent",
+        new=AsyncMock(return_value=(2, 0, [])),
+    ):
         run_resp = await async_client.post(
             "/api/v1/agent/run",
             headers=auth_headers,
@@ -149,3 +143,57 @@ def test_build_targeted_api_queries_uses_cv_skills_and_experience():
     )
     assert "Backend Developer Python" in senior_queries
     assert all("junior" not in q.lower() for q in senior_queries)
+
+
+@pytest.mark.asyncio
+async def test_concurrent_discovery_deduplicates_across_adapters(db_session):
+    from unittest.mock import AsyncMock, MagicMock, patch
+    from backend.app.models.job import JobSource
+    from backend.app.adapters.sources.base import JobPayload
+    from backend.app.services.job_service import discover_and_ingest_concurrent
+
+    src_a = JobSource(name="JSearch", code="jsearch", adapter_class="JSearchAdapter", is_enabled=True)
+    src_b = JobSource(name="SerpApi", code="serpapi", adapter_class="SerpApiGoogleJobsAdapter", is_enabled=True)
+    db_session.add_all([src_a, src_b])
+    db_session.commit()
+
+    shared_payload = JobPayload(
+        external_id="ext-1",
+        title="Backend Developer",
+        company_name="Acme Corp",
+        description="FastAPI & PostgreSQL",
+        location="Kochi, India",
+        is_remote=False,
+        application_url="https://careers.acme-tech.io/jobs/101?utm_source=jsearch",
+        canonical_url="https://careers.acme-tech.io/jobs/101",
+    )
+    unique_payload = JobPayload(
+        external_id="ext-2",
+        title="Python Developer",
+        company_name="Beta Labs",
+        description="Python backend",
+        location="Remote",
+        is_remote=True,
+        application_url="https://jobs.betalabs.dev/careers/202",
+        canonical_url="https://jobs.betalabs.dev/careers/202",
+    )
+
+    mock_adapter_a = MagicMock()
+    mock_adapter_a.fetch_jobs = AsyncMock(return_value=[shared_payload])
+    mock_adapter_b = MagicMock()
+    mock_adapter_b.fetch_jobs = AsyncMock(return_value=[shared_payload, unique_payload])
+
+    def _fake_adapter(code, config=None):
+        return mock_adapter_a if code == "jsearch" else mock_adapter_b
+
+    with patch("backend.app.services.job_service.get_source_adapter", side_effect=_fake_adapter):
+        total_fetched, new_count, touched_ids = await discover_and_ingest_concurrent(
+            db=db_session,
+            sources=[src_a, src_b],
+            search_terms=["Backend Developer"],
+            locations=["Kochi"],
+        )
+
+    assert total_fetched == 3
+    assert new_count == 2  # shared canonical URL deduplicated cleanly in memory
+    assert len(touched_ids) == 2

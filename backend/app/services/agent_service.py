@@ -14,7 +14,7 @@ from backend.app.models.application import Application
 from backend.app.models.user_profile import UserProfile, JobPreference
 from backend.app.schemas.agent import DashboardKPIResponse
 from backend.app.services.preference_service import get_or_create_preferences
-from backend.app.services.job_service import ingest_jobs_from_source
+from backend.app.services.job_service import discover_and_ingest_concurrent
 from backend.app.services.matching_engine import batch_evaluate_jobs
 from backend.app.services.application_service import prepare_application_for_job
 from backend.app.services.auto_apply_service import run_batch_auto_apply
@@ -201,34 +201,16 @@ async def _run_discovery_stage(
     remote_only = allowed_modes == ["remote"]
     onsite_only = "remote" not in allowed_modes
     freshness_days = getattr(pref, "posted_within_days", None)
-    fetch_cap = cycle_limit * 4
 
-    new_jobs = 0
-    total_fetched = 0
-    touched_job_ids: List[uuid.UUID] = []
-    for src in sources:
-        if onsite_only and src.code in ("remotive", "remoteok"):
-            continue
-        if total_fetched >= fetch_cap:
-            break
-        for term in search_terms:
-            for loc in locations_to_scan:
-                if total_fetched >= fetch_cap:
-                    break
-                try:
-                    sync_res = await ingest_jobs_from_source(
-                        db=db,
-                        source=src,
-                        search_query=term,
-                        location=loc,
-                        posted_within_days=freshness_days,
-                        remote_only=remote_only,
-                    )
-                    new_jobs += sync_res.new_jobs
-                    total_fetched += sync_res.total_fetched
-                    touched_job_ids.extend(getattr(sync_res, "touched_job_ids", []) or [])
-                except Exception as e:
-                    logger.error(f"Discovery error on {src.code} ({term}/{loc}): {e}")
+    total_fetched, new_jobs, touched_job_ids = await discover_and_ingest_concurrent(
+        db=db,
+        sources=sources,
+        search_terms=search_terms,
+        locations=locations_to_scan,
+        posted_within_days=freshness_days,
+        remote_only=remote_only,
+        onsite_only=onsite_only,
+    )
 
     run.jobs_discovered = new_jobs
     db.commit()
@@ -237,7 +219,7 @@ async def _run_discovery_stage(
         run.id,
         "DISCOVERY",
         "DISCOVERY_COMPLETED",
-        f"Scanned live sources: {total_fetched} real listings fetched, {new_jobs} new jobs stored.",
+        f"Fetched {total_fetched} real listings concurrently across live APIs, stored {new_jobs} new jobs.",
         {"new_jobs": new_jobs, "total_fetched": total_fetched, "touched_count": len(touched_job_ids)},
     )
     return touched_job_ids
