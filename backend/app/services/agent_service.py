@@ -333,6 +333,22 @@ async def _run_discovery_stage(
         f"Executing Wave-tiered API fetch ({', '.join(plan['queries'][:2])}) with early-stop cap ({plan['max_qualified_limit']})...",
     )
 
+    def _on_wave_progress(wave_idx: int, total_waves: int, wave_fetched: int, qualified_total: int) -> None:
+        stage = "VALIDATION" if wave_fetched > 0 else "DISCOVERY"
+        log_event(
+            db,
+            run.id,
+            stage,
+            "WAVE_PROGRESS",
+            f"Wave {wave_idx}/{total_waves} fetched {wave_fetched} listings -> {qualified_total} passed pre-DB gates so far.",
+            {
+                "wave": wave_idx,
+                "total_waves": total_waves,
+                "wave_fetched": wave_fetched,
+                "qualified_so_far": qualified_total,
+            },
+        )
+
     total_fetched, new_jobs, rejected_count, touched_job_ids = await discover_and_ingest_concurrent(
         db=db,
         sources=plan["sources"],
@@ -346,6 +362,8 @@ async def _run_discovery_stage(
         pref=pref,
         planned_waves=plan["planned_waves"],
         max_qualified_limit=plan["max_qualified_limit"],
+        on_wave_progress=_on_wave_progress,
+        should_stop=lambda: _check_run_stopped_flag(db, run),
     )
 
     run.jobs_discovered = new_jobs
@@ -461,14 +479,19 @@ async def _run_prepare_and_apply_stages(
 _BACKGROUND_TASKS: set = set()
 
 
-def _is_run_stopped(db: Session, run: AgentRun) -> bool:
-    """Check fresh DB status so concurrent /stop calls halt remaining stages cleanly."""
+def _check_run_stopped_flag(db: Session, run: AgentRun) -> bool:
+    """Refresh run row safely to check whether /stop has been requested."""
     try:
         db.expire(run)
         db.refresh(run)
     except Exception:
         return False
-    if run.status == AgentRunStatus.STOPPED:
+    return run.status == AgentRunStatus.STOPPED
+
+
+def _is_run_stopped(db: Session, run: AgentRun) -> bool:
+    """Check fresh DB status and record STOPPED event cleanly when halting."""
+    if _check_run_stopped_flag(db, run):
         if not run.finished_at:
             run.finished_at = datetime.now(timezone.utc)
             db.commit()

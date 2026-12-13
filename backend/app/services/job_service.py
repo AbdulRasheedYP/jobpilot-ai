@@ -2,7 +2,7 @@ import uuid
 import math
 import hashlib
 import logging
-from typing import Optional, List, Dict, Any, Tuple
+from typing import Optional, List, Dict, Any, Tuple, Callable
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_, desc, func, and_
 from fastapi import HTTPException, status
@@ -334,6 +334,8 @@ async def discover_and_ingest_concurrent(
     max_qualified_limit: int = 25,
     max_concurrency: int = 6,
     per_call_timeout: float = 30.0,
+    on_wave_progress: Optional[Callable[[int, int, int, int], None]] = None,
+    should_stop: Optional[Callable[[], bool]] = None,
 ) -> Tuple[int, int, int, List[uuid.UUID]]:
     """
     Execute budgeted API waves concurrently with early-stopping once `max_qualified_limit`
@@ -385,13 +387,16 @@ async def discover_and_ingest_concurrent(
     total_fetched = 0
     rejected_count = 0
 
-    for wave in waves:
+    for wave_idx, wave in enumerate(waves, start=1):
+        if should_stop is not None and should_stop():
+            break  # Halted by user between waves
         if len(scored_qualified) >= max_qualified_limit:
             break  # Early stop: quota already reached with validated jobs
 
         tasks = [_bounded_fetch(src, term, loc) for src, term, loc in wave]
         results = await asyncio.gather(*tasks, return_exceptions=True)
 
+        wave_fetched = 0
         for (src, _, _), res in zip(wave, results):
             if isinstance(res, Exception):
                 log.warning(f"Concurrent fetch failed/timed out on {src.code}: {res}")
@@ -399,6 +404,7 @@ async def discover_and_ingest_concurrent(
             if not res:
                 continue
 
+            wave_fetched += len(res)
             total_fetched += len(res)
             for payload in res:
                 canon_url = payload.canonical_url or normalize_url(payload.application_url)
@@ -415,6 +421,9 @@ async def discover_and_ingest_concurrent(
 
                 seen_canon.add(canon_url)
                 scored_qualified.append((match_score, src, payload))
+
+        if on_wave_progress is not None:
+            on_wave_progress(wave_idx, len(waves), wave_fetched, len(scored_qualified))
 
     # Rank by highest CV match score descending and enforce hard Top-N result limit
     scored_qualified.sort(key=lambda item: item[0], reverse=True)

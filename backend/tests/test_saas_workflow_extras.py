@@ -231,3 +231,74 @@ def test_long_external_id_clamping_and_fail_run_rollback(db_session):
     mock_db.rollback.assert_called_once()
     assert fake_run.status == AgentRunStatus.FAILED
     assert fake_run.error_summary == "Simulated DB failure"
+
+
+@pytest.mark.asyncio
+async def test_wave_progress_callback_and_mid_wave_stop(db_session, test_user):
+    import uuid as _uuid
+    from datetime import datetime, timezone
+    from unittest.mock import AsyncMock, MagicMock, patch
+    from backend.app.models.job import JobSource
+    from backend.app.models.user_profile import JobPreference
+    from backend.app.adapters.sources.base import JobPayload
+    from backend.app.services.job_service import discover_and_ingest_concurrent
+
+    test_user.skills = ["Python", "FastAPI"]
+    pref = JobPreference(
+        user_profile_id=test_user.id,
+        target_roles=["Python Developer"],
+        target_countries=["Remote"],
+        work_modes=["remote"],
+        experience_levels=["junior"],
+        min_match_score=65,
+    )
+    src1 = JobSource(id=_uuid.uuid4(), name="JSearch", code="jsearch", adapter_class="JSearchAdapter", is_enabled=True)
+    src2 = JobSource(id=_uuid.uuid4(), name="Remotive", code="remotive", adapter_class="RemotiveAdapter", is_enabled=True)
+    db_session.add_all([pref, src1, src2])
+    db_session.commit()
+
+    w1_job = JobPayload(
+        external_id="wp-1",
+        title="Python Developer",
+        company_name="WaveOne Co",
+        description="Python FastAPI backend",
+        location="Remote",
+        is_remote=True,
+        skills_required=["Python", "FastAPI"],
+        application_url="https://careers.waveone.io/jobs/1",
+        canonical_url="https://careers.waveone.io/jobs/1",
+        posted_at=datetime.now(timezone.utc),
+    )
+    mock_w1 = MagicMock()
+    mock_w1.fetch_jobs = AsyncMock(return_value=[w1_job])
+    mock_w2 = MagicMock()
+    mock_w2.fetch_jobs = AsyncMock(return_value=[])
+
+    progress_events = []
+    stop_flag = {"halt": False}
+
+    def _on_progress(wave_idx, total_waves, wave_fetched, qualified_total):
+        progress_events.append((wave_idx, total_waves, wave_fetched, qualified_total))
+        stop_flag["halt"] = True  # Trigger Stop right after Wave 1 completes
+
+    with patch(
+        "backend.app.services.job_service.get_source_adapter",
+        side_effect=lambda code, config=None: mock_w1 if code == "jsearch" else mock_w2,
+    ):
+        total_fetched, new_count, _, _ = await discover_and_ingest_concurrent(
+            db=db_session,
+            sources=[src1, src2],
+            search_terms=["Python Developer"],
+            locations=["Remote"],
+            user=test_user,
+            pref=pref,
+            planned_waves=[[(src1, "Python Developer", "Remote")], [(src2, "Python Developer", "Remote")]],
+            max_qualified_limit=25,
+            on_wave_progress=_on_progress,
+            should_stop=lambda: stop_flag["halt"],
+        )
+
+    assert total_fetched == 1
+    assert new_count == 1
+    assert progress_events == [(1, 2, 1, 1)]
+    mock_w2.fetch_jobs.assert_not_called()
