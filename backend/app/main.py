@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response, status
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from sqlalchemy import text, inspect
 from backend.app.core.config import settings
 
 logger = logging.getLogger("jobpilot.api")
@@ -17,6 +17,17 @@ async def lifespan(app: FastAPI):
     from backend.app.core.database import Base, engine, SessionLocal
     import backend.app.models  # noqa: F401 - register models
     Base.metadata.create_all(bind=engine)
+
+    # Ensure additive schema columns exist on pre-existing databases (e.g. Neon before alembic upgrade)
+    try:
+        inspector = inspect(engine)
+        if "job_preferences" in inspector.get_table_names():
+            cols = {c["name"] for c in inspector.get_columns("job_preferences")}
+            if "posted_within_days" not in cols:
+                with engine.begin() as conn:
+                    conn.execute(text("ALTER TABLE job_preferences ADD COLUMN posted_within_days INTEGER"))
+    except Exception as schema_err:
+        logger.warning("Startup schema alignment check skipped: %s", schema_err)
 
     # Seed real job sources and master taxonomy lookups only (never fake candidate data or enabled mock sources)
     db = SessionLocal()

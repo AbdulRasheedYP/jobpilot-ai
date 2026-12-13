@@ -28,3 +28,11 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
+      - key: JSEARCH_RAPIDAPI_KEY
+        sync: false
+      - key: SERPAPI_API_KEY
+        sync: false
+      - key: ADZUNA_APP_ID
+        sync: false
+      - key: ADZUNA_APP_KEY
+        sync: false
