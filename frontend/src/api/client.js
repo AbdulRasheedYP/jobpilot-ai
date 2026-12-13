@@ -1,74 +1,119 @@
-const RAW_API_URL = typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL
-  ? import.meta.env.VITE_API_URL.replace(/\/+$/, '')
-  : '';
-export const API_BASE = RAW_API_URL ? `${RAW_API_URL}/api/v1` : '/api/v1';
+const RAW_API_URL = import.meta.env.VITE_API_URL || '';
+export const API_BASE = RAW_API_URL ? `${RAW_API_URL.replace(/\/+$/, '')}/api/v1` : '/api/v1';
 
-let authToken = localStorage.getItem('jobpilot_token') || '';
-let onUnauthorizedCallback = null;
-
-export const getAuthToken = () => authToken;
-
-export const setOnUnauthorized = (cb) => {
-  onUnauthorizedCallback = cb;
-};
+export const getAuthToken = () => localStorage.getItem('jobpilot_token');
 
 export const setAuthToken = (token) => {
-  authToken = token || '';
   if (token) {
     localStorage.setItem('jobpilot_token', token);
-  } else {
-    localStorage.removeItem('jobpilot_token');
   }
 };
 
 export const clearAuthSession = () => {
-  setAuthToken('');
+  localStorage.removeItem('jobpilot_token');
   localStorage.removeItem('jobpilot_email');
 };
 
-const extractErrorMessage = (data, fallback) => {
+let onUnauthorizedCallback = null;
+export const setOnUnauthorized = (cb) => {
+  onUnauthorizedCallback = cb;
+};
+
+const cleanPydanticMsg = (msg) =>
+  typeof msg === 'string' ? msg.replace(/^Value error,\s*/i, '').trim() : msg;
+
+export const extractErrorMessage = (data, fallback = 'Request failed') => {
   if (!data) return fallback;
-  if (typeof data.detail === 'string') return data.detail;
-  if (data.detail?.error?.message) return data.detail.error.message;
-  if (Array.isArray(data.detail) && data.detail[0]?.msg) return data.detail[0].msg;
-  if (data.error?.message) return data.error.message;
-  if (typeof data.message === 'string') return data.message;
+  const d = data.detail;
+  if (typeof d === 'string' && d.trim()) return d.trim();
+  if (Array.isArray(d) && d.length > 0) {
+    const first = d[0];
+    if (first?.msg) return cleanPydanticMsg(first.msg);
+  }
+  if (d && typeof d === 'object') {
+    if (typeof d.message === 'string' && d.message.trim()) return d.message.trim();
+    if (d.error && typeof d.error.message === 'string' && d.error.message.trim()) {
+      return d.error.message.trim();
+    }
+  }
+  if (typeof data.message === 'string' && data.message.trim()) return data.message.trim();
   return fallback;
 };
 
-export const loginUser = async (email, password) => {
-  const res = await fetch(`${API_BASE}/auth/login`, {
+export const extractFieldErrors = (data) => {
+  const fields = data?.detail?.fields;
+  if (fields && typeof fields === 'object') return fields;
+  return {};
+};
+
+const postAuthJson = async (path, payload, fallbackErr) => {
+  const res = await fetch(`${API_BASE}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+    body: JSON.stringify(payload),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(extractErrorMessage(data, 'Invalid email or password.'));
+    const err = new Error(extractErrorMessage(data, fallbackErr));
+    err.status = res.status;
+    err.data = data;
+    throw err;
   }
+  return data;
+};
+
+export const fetchAuthConfig = async () => {
+  try {
+    const res = await fetch(`${API_BASE}/auth/config`);
+    if (!res.ok) return { google_enabled: false, email_otp_enabled: false, otp_resend_cooldown_seconds: 60 };
+    return await res.json();
+  } catch {
+    return { google_enabled: false, email_otp_enabled: false, otp_resend_cooldown_seconds: 60 };
+  }
+};
+
+export const loginUser = async (email, password) => {
+  const data = await postAuthJson('/auth/login', { email, password }, 'Invalid email or password');
   setAuthToken(data.access_token);
   localStorage.setItem('jobpilot_email', email.trim().toLowerCase());
-  return data.access_token;
+  return data;
 };
 
 export const registerUser = async (fullName, email, password) => {
-  const res = await fetch(`${API_BASE}/auth/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      full_name: fullName.trim(),
-      email: email.trim().toLowerCase(),
-      password,
-    }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(extractErrorMessage(data, 'Registration failed. Please check your details.'));
-  }
+  const data = await postAuthJson(
+    '/auth/register',
+    { full_name: fullName, email, password },
+    'Registration failed'
+  );
   setAuthToken(data.access_token);
   localStorage.setItem('jobpilot_email', email.trim().toLowerCase());
-  return data.access_token;
+  return data;
 };
+
+export const googleLoginUser = async (idToken) => {
+  const data = await postAuthJson('/auth/google', { id_token: idToken }, 'Google sign-in failed');
+  setAuthToken(data.access_token);
+  return data;
+};
+
+export const sendEmailOTP = async (email, purpose = 'verify_email') =>
+  postAuthJson('/auth/send-otp', { email, purpose }, 'Failed to send verification OTP');
+
+export const resendEmailOTP = async (email, purpose = 'verify_email') =>
+  postAuthJson('/auth/resend-otp', { email, purpose }, 'Failed to resend OTP');
+
+export const verifyEmailOTP = async (email, otp) =>
+  postAuthJson('/auth/verify-email', { email, otp }, 'Invalid or expired OTP');
+
+export const forgotPasswordOTP = async (email) =>
+  postAuthJson('/auth/forgot-password', { email }, 'Failed to request password reset');
+
+export const resetPasswordWithOTP = async (email, otp, newPassword) =>
+  postAuthJson(
+    '/auth/reset-password',
+    { email, otp, new_password: newPassword },
+    'Failed to reset password'
+  );
 
 export const authFetch = async (endpoint, options = {}) => {
   const token = getAuthToken();

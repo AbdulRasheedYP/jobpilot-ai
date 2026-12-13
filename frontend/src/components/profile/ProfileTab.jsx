@@ -46,7 +46,10 @@ export default function ProfileTab({
   handleRemoveEducation,
   newEdu,
   setNewEdu,
+  user,
   handleChangePassword,
+  onEmailVerified,
+  showToast,
 }) {
   const [profileSection, setProfileSection] = useState('cv_sync');
   const [showAddExp, setShowAddExp] = useState(false);
@@ -262,7 +265,12 @@ export default function ProfileTab({
           )}
 
           {profileSection === 'security' && (
-            <SecuritySection onChangePassword={handleChangePassword} />
+            <SecuritySection
+              user={user}
+              onChangePassword={handleChangePassword}
+              onEmailVerified={onEmailVerified}
+              showToast={showToast}
+            />
           )}
         </div>
       </div>

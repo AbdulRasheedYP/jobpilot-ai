@@ -15,6 +15,8 @@ class UserProfile(Base, TimestampMixin):
     full_name: Mapped[str] = mapped_column(String(255), nullable=False)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    auth_provider: Mapped[str] = mapped_column(String(32), default="email", nullable=False)
     phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     current_location: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 

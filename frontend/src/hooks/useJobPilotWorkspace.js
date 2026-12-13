@@ -1,5 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
-import { authFetch, getAuthToken, clearAuthSession, setOnUnauthorized } from '../api/client';
+import {
+  authFetch,
+  getAuthToken,
+  clearAuthSession,
+  setOnUnauthorized,
+  extractErrorMessage,
+  extractFieldErrors,
+} from '../api/client';
 
 const INITIAL_KPIS = {
   total_jobs: 0,
@@ -91,6 +98,7 @@ export function useJobPilotWorkspace(showToast) {
 
   const [profileForm, setProfileForm] = useState(INITIAL_PROFILE_FORM);
   const [prefForm, setPrefForm] = useState(INITIAL_PREF_FORM);
+  const [prefErrors, setPrefErrors] = useState({});
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [newSkillInput, setNewSkillInput] = useState('');
@@ -439,7 +447,7 @@ export function useJobPilotWorkspace(showToast) {
 
       if (!res || !res.ok) {
         const err = await res?.json().catch(() => ({}));
-        showToast(err.detail || 'Failed to save profile.', 'error');
+        showToast(extractErrorMessage(err, 'Failed to save profile.'), 'error');
         return;
       }
 
@@ -477,33 +485,18 @@ export function useJobPilotWorkspace(showToast) {
 
   const handleSavePreferences = async (silent = false) => {
     const cleanRoles = (prefForm.target_roles || []).filter((r) => r && r.trim());
-    if (cleanRoles.length === 0) {
-      showToast('Target Roles are required! Please add at least one role.', 'warning');
-      return false;
-    }
     const cleanLocations = (prefForm.target_countries || []).filter((c) => c && c.trim());
-    if (cleanLocations.length === 0) {
-      showToast('Target Search Locations are required! Please add at least one location.', 'warning');
-      return false;
-    }
-    if (!prefForm.work_modes || prefForm.work_modes.length === 0) {
-      showToast('Work Mode is required! Please select All, Remote Only, or On-site.', 'warning');
-      return false;
-    }
-    if (!prefForm.experience_levels || prefForm.experience_levels.length === 0) {
-      showToast('Experience Level is required! Please select at least one level.', 'warning');
-      return false;
-    }
 
     setSavingProfile(true);
+    setPrefErrors({});
     try {
-      const prefRes = await authFetch('/preferences', {
+      const prefRes = await authFetch('/preferences?strict=true', {
         method: 'PUT',
         body: JSON.stringify({
           target_roles: cleanRoles,
           target_countries: cleanLocations,
-          work_modes: prefForm.work_modes || ['remote', 'onsite'],
-          experience_levels: prefForm.experience_levels || ['fresher', 'junior'],
+          work_modes: prefForm.work_modes || [],
+          experience_levels: prefForm.experience_levels || [],
           min_match_score: Number(prefForm.min_match_score) || 65,
           posted_within_days: prefForm.posted_within_days != null ? Number(prefForm.posted_within_days) : 7,
         }),
@@ -514,7 +507,11 @@ export function useJobPilotWorkspace(showToast) {
         return true;
       }
       const err = await prefRes?.json().catch(() => ({}));
-      showToast(err.detail || 'Failed to save search settings.', 'error');
+      const fields = extractFieldErrors(err);
+      if (Object.keys(fields).length > 0) {
+        setPrefErrors(fields);
+      }
+      showToast(extractErrorMessage(err, 'Failed to save search settings.'), 'warning');
       return false;
     } catch (err) {
       showToast('Error saving settings: ' + err.message, 'error');
@@ -783,7 +780,7 @@ export function useJobPilotWorkspace(showToast) {
         showToast(data?.message || 'Password updated successfully.', 'success');
         return true;
       }
-      showToast(data?.detail || 'Failed to update password.', 'error');
+      showToast(extractErrorMessage(data, 'Failed to update password.'), 'error');
     } catch (e) {
       showToast('Password update error: ' + e.message, 'error');
     }
@@ -852,7 +849,10 @@ export function useJobPilotWorkspace(showToast) {
     stepStatus,
     resetWorkspaceState,
     handleLogout,
+    fetchUser,
     fetchRunsAndLogs,
+    prefErrors,
+    setPrefErrors,
     handleToggleValidatedOnly,
     handleUploadCV,
     handleSaveProfile,

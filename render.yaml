@@ -36,3 +36,9 @@ services:
         sync: false
       - key: ADZUNA_APP_KEY
         sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        value: "JobPilot AI <onboarding@resend.dev>"
+      - key: GOOGLE_CLIENT_ID
+        sync: false

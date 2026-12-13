@@ -8,6 +8,7 @@ from backend.app.models.saved_job import SavedJob
 from backend.app.models.application import Application, ApplicationAnswer
 from backend.app.models.agent_event import AgentRun, AgentEvent
 from backend.app.models.lookup import MasterLookup
+from backend.app.models.auth_otp import EmailOTP
 
 __all__ = [
     "Base",
@@ -26,4 +27,5 @@ __all__ = [
     "AgentRun",
     "AgentEvent",
     "MasterLookup",
+    "EmailOTP",
 ]

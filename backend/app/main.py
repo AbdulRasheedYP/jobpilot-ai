@@ -21,11 +21,19 @@ async def lifespan(app: FastAPI):
     # Ensure additive schema columns exist on pre-existing databases (e.g. Neon before alembic upgrade)
     try:
         inspector = inspect(engine)
-        if "job_preferences" in inspector.get_table_names():
+        tables = inspector.get_table_names()
+        if "job_preferences" in tables:
             cols = {c["name"] for c in inspector.get_columns("job_preferences")}
             if "posted_within_days" not in cols:
                 with engine.begin() as conn:
                     conn.execute(text("ALTER TABLE job_preferences ADD COLUMN posted_within_days INTEGER"))
+        if "user_profiles" in tables:
+            user_cols = {c["name"] for c in inspector.get_columns("user_profiles")}
+            with engine.begin() as conn:
+                if "email_verified" not in user_cols:
+                    conn.execute(text("ALTER TABLE user_profiles ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT FALSE"))
+                if "auth_provider" not in user_cols:
+                    conn.execute(text("ALTER TABLE user_profiles ADD COLUMN auth_provider VARCHAR(32) NOT NULL DEFAULT 'email'"))
     except Exception as schema_err:
         logger.warning("Startup schema alignment check skipped: %s", schema_err)
 

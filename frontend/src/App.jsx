@@ -120,7 +120,10 @@ export default function App() {
             handleRemoveEducation={ws.handleRemoveEducation}
             newEdu={ws.newEdu}
             setNewEdu={ws.setNewEdu}
+            user={ws.user}
             handleChangePassword={ws.handleChangePassword}
+            onEmailVerified={ws.fetchUser}
+            showToast={showToast}
           />
         )}
 
@@ -145,6 +148,8 @@ export default function App() {
             newLocationInput={ws.newLocationInput}
             setNewLocationInput={ws.setNewLocationInput}
             handleToggleWorkMode={ws.handleToggleWorkMode}
+            prefErrors={ws.prefErrors}
+            setPrefErrors={ws.setPrefErrors}
           />
         )}
 

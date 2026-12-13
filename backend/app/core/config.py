@@ -52,6 +52,14 @@ class Settings(BaseSettings):
     ADZUNA_APP_KEY: str = ""
     ADZUNA_COUNTRY: str = "in"
 
+    # Real Email OTP Delivery (Resend HTTPS API) & Google OAuth
+    RESEND_API_KEY: str = ""
+    RESEND_FROM_EMAIL: str = "JobPilot AI <onboarding@resend.dev>"
+    OTP_EXPIRE_MINUTES: int = 10
+    OTP_RESEND_COOLDOWN_SECONDS: int = 60
+    OTP_MAX_ATTEMPTS: int = 5
+    GOOGLE_CLIENT_ID: str = ""
+
     @field_validator("ALLOWED_CORS_ORIGINS", mode="after")
     @classmethod
     def parse_cors_origins(cls, v: Union[str, List[str]]) -> List[str]:
