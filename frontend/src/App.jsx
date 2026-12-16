@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useToast } from './hooks/useToast';
 import { useJobPilotWorkspace } from './hooks/useJobPilotWorkspace';
 import AuthPage from './components/auth/AuthPage';
@@ -12,10 +12,33 @@ import AgentSettingsTab from './components/agent/AgentSettingsTab';
 import AgentExecutionTab from './components/agent/AgentExecutionTab';
 import ApplicationDetailModal from './components/modals/ApplicationDetailModal';
 import UpgradeModal from './components/modals/UpgradeModal';
+import AccountSecurityModal from './components/modals/AccountSecurityModal';
 
 export default function App() {
   const { toast, showToast } = useToast();
   const ws = useJobPilotWorkspace(showToast);
+  const [securityModalOpen, setSecurityModalOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => {
+    try {
+      return localStorage.getItem('jobpilot_theme') === 'dark';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (darkMode) {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    try {
+      localStorage.setItem('jobpilot_theme', darkMode ? 'dark' : 'light');
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }, [darkMode]);
 
   if (!ws.isAuthenticated) {
     return (
@@ -42,7 +65,10 @@ export default function App() {
         isRunning={ws.isRunning}
         initialLoading={ws.initialLoading}
         user={ws.user}
-        onLogout={ws.handleLogout}
+        onLogout={() => {
+          setSecurityModalOpen(false);
+          ws.handleLogout();
+        }}
         stepStatus={ws.stepStatus}
         counts={{
           jobsCount: ws.jobs.length,
@@ -50,6 +76,9 @@ export default function App() {
         }}
         planStatus={ws.planStatus}
         onOpenUpgrade={ws.openUpgradeModal}
+        darkMode={darkMode}
+        onToggleDarkMode={() => setDarkMode((prev) => !prev)}
+        onOpenSecurity={() => setSecurityModalOpen(true)}
       >
         {ws.activeTab === 'dashboard' && (
           <DashboardTab
@@ -107,6 +136,7 @@ export default function App() {
             setSelectedResume={ws.setSelectedResume}
             fileInputRef={ws.fileInputRef}
             uploadingResume={ws.uploadingResume}
+            cvSyncStage={ws.cvSyncStage}
             initialLoading={ws.initialLoading}
             handleUploadCV={ws.handleUploadCV}
             handleSaveProfile={ws.handleSaveProfile}
@@ -125,10 +155,6 @@ export default function App() {
             handleRemoveEducation={ws.handleRemoveEducation}
             newEdu={ws.newEdu}
             setNewEdu={ws.setNewEdu}
-            user={ws.user}
-            handleChangePassword={ws.handleChangePassword}
-            onEmailVerified={ws.fetchCurrentUser}
-            showToast={showToast}
           />
         )}
 
@@ -200,6 +226,15 @@ export default function App() {
             await ws.fetchJobs(ws.validatedOnly);
           }
         }}
+        showToast={showToast}
+      />
+
+      <AccountSecurityModal
+        isOpen={securityModalOpen}
+        onClose={() => setSecurityModalOpen(false)}
+        user={ws.user}
+        handleChangePassword={ws.handleChangePassword}
+        onEmailVerified={ws.fetchCurrentUser}
         showToast={showToast}
       />
     </>

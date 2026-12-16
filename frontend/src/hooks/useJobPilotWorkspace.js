@@ -94,6 +94,7 @@ export function useJobPilotWorkspace(showToast) {
   const isRunningRef = useRef(false);
   isRunningRef.current = isRunning;
   const [uploadingResume, setUploadingResume] = useState(false);
+  const [cvSyncStage, setCvSyncStage] = useState('idle'); // 'idle' | 'uploading' | 'done'
   const [selectedResume, setSelectedResume] = useState(null);
 
   const [profileForm, setProfileForm] = useState(INITIAL_PROFILE_FORM);
@@ -123,6 +124,7 @@ export function useJobPilotWorkspace(showToast) {
     setActiveRun(null);
     setRunHistory([]);
     setHasEverRun(false);
+    setCvSyncStage('idle');
     setAgentLogs([]);
     setJobs([]);
     setApplications([]);
@@ -454,7 +456,7 @@ export function useJobPilotWorkspace(showToast) {
     }
 
     setUploadingResume(true);
-    showToast(`Parsing ${file.name || 'CV'} without hallucination...`, 'info');
+    setCvSyncStage('uploading');
     const formData = new FormData();
     formData.append('file', file, file.name || 'resume.pdf');
 
@@ -462,10 +464,24 @@ export function useJobPilotWorkspace(showToast) {
       const res = await authFetch('/resumes', { method: 'POST', body: formData });
       if (res && res.ok) {
         const data = await res.json();
-        showToast('CV parsed! Profile draft auto-filled. Configure your search settings and start the Agent Cycle.', 'success');
+        const facts = data?.parsed_facts || {};
+        // Auto-sync & confirm extracted CV facts seamlessly so users never hit yellow confirmation friction
+        if (data?.id && facts.status !== 'confirmed') {
+          await authFetch(`/resumes/${data.id}/confirm`, {
+            method: 'PUT',
+            body: JSON.stringify({
+              confirmed_skills: Array.isArray(facts.skills) ? facts.skills : [],
+              confirmed_education: Array.isArray(facts.education) ? facts.education : [],
+              confirmed_experience: Array.isArray(facts.experience) ? facts.experience : [],
+            }),
+          }).catch(() => null);
+        }
         if (data?.id) setSelectedResume(data);
         await Promise.all([fetchResumes(), fetchProfile(), fetchPreferences(), fetchPlanStatus()]);
+        setCvSyncStage('done');
+        showToast('CV synced! Your extracted details are ready below.', 'success');
       } else {
+        setCvSyncStage('idle');
         const err = await res?.json().catch(() => ({}));
         const msg = extractErrorMessage(err, 'Failed to parse CV.');
         if (res?.status === 402 || err?.detail?.error?.upgrade_required) {
@@ -474,6 +490,7 @@ export function useJobPilotWorkspace(showToast) {
         showToast(msg, 'warning');
       }
     } catch (err) {
+      setCvSyncStage('idle');
       showToast('Error uploading CV: ' + err.message, 'error');
     } finally {
       setUploadingResume(false);
@@ -879,6 +896,7 @@ export function useJobPilotWorkspace(showToast) {
     resumes,
     fileInputRef,
     uploadingResume,
+    cvSyncStage,
     selectedResume,
     setSelectedResume,
     profileForm,

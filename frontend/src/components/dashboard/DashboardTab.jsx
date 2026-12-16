@@ -35,37 +35,109 @@ export default function DashboardTab({
   const workflowSteps = [
     {
       num: 1,
-      title: 'Upload & Verify Profile',
-      subtitle: 'Extract CV facts cleanly with zero hallucination',
-      done: Boolean(stepStatus.hasCv && stepStatus.hasProfile),
-      cta: 'Setup Profile',
+      title: 'Start here: Upload your CV',
+      subtitle: 'Drop your PDF or DOCX resume. JobPilot extracts your skills & experience automatically.',
+      shortLabel: '1. Upload CV',
+      done: Boolean(stepStatus.hasCv),
+      cta: 'Upload CV Now',
       tab: 'profile',
       icon: Upload,
     },
     {
       num: 2,
-      title: 'Configure Search Criteria',
-      subtitle: 'Pick roles, locations, work mode & experience level',
+      title: 'Step 2: Choose Target Roles & Location',
+      subtitle: 'Tell JobPilot which job titles, countries, and remote/onsite modes to scan.',
+      shortLabel: '2. Search Rules',
       done: Boolean(stepStatus.hasSearch),
-      cta: 'Search Rules',
+      cta: 'Set Search Rules',
       tab: 'agent',
       icon: Sliders,
     },
     {
       num: 3,
-      title: 'Execute Live Validation',
-      subtitle: 'Watch real-time wave search & 3-layer job validation',
+      title: 'Final Step: Run Live Job Validation',
+      subtitle: 'Watch real openings get checked and matched directly against your CV.',
+      shortLabel: '3. Find Jobs',
       done: Boolean(hasEverRun && jobs.length > 0),
-      cta: 'Agent Execution',
+      cta: 'Run Job Agent',
       tab: 'execution',
       icon: Play,
     },
   ];
 
   const nextAction = workflowSteps.find((s) => !s.done) || workflowSteps[2];
+  const NextIcon = nextAction.icon;
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Focused First-Time Spotlight Banner: Highlights ONLY what the user needs to do next */}
+      {!hasEverRun && (
+        <div className="bg-white rounded-2xl border-2 border-[#0F766E]/40 p-5 sm:p-6 shadow-sm space-y-5 animate-fadeIn">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#E8F5F3] border border-[#B7DCD6] text-[11px] font-bold text-[#0F766E]">
+                <span className="w-2 h-2 rounded-full bg-[#0F766E] animate-pulse" />
+                <span>
+                  {nextAction.num === 1
+                    ? 'Start Here • Step 1 of 3'
+                    : `Next Step • Step ${nextAction.num} of 3`}
+                </span>
+              </div>
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#134E4A] tracking-tight">
+                {nextAction.title}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 max-w-xl leading-relaxed">
+                {nextAction.subtitle}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab(nextAction.tab)}
+              className="px-5 py-3 bg-[#0F766E] hover:bg-teal-800 text-white text-xs sm:text-sm font-bold rounded-xl inline-flex items-center justify-center gap-2 shadow-md shadow-teal-900/15 cursor-pointer transition-all shrink-0"
+            >
+              <NextIcon className="w-4 h-4" />
+              <span>{nextAction.cta}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Minimal 3-step roadmap bar */}
+          <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100">
+            {workflowSteps.map((step) => {
+              const isCurrent = step.num === nextAction.num && !step.done;
+              return (
+                <button
+                  key={step.num}
+                  type="button"
+                  onClick={() => setActiveTab(step.tab)}
+                  className={`px-3 py-2 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2 ${
+                    step.done
+                      ? 'bg-[#E8F5F3]/70 border-[#B7DCD6] text-[#0F766E]'
+                      : isCurrent
+                      ? 'bg-[#F3F9F8] border-[#0F766E] text-[#134E4A] font-bold'
+                      : 'bg-white border-[#D5E9E6] text-slate-400 opacity-75 hover:opacity-100'
+                  }`}
+                >
+                  <span
+                    className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 ${
+                      step.done
+                        ? 'bg-[#0F766E] text-white'
+                        : isCurrent
+                        ? 'bg-[#0F766E] text-white'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {step.done ? <CheckCircle2 className="w-3 h-3" /> : step.num}
+                  </span>
+                  <span className="text-[11px] font-semibold truncate">{step.shortLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* KPI Metrics Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#D5E9E6] shadow-sm flex flex-col justify-between">
@@ -117,60 +189,8 @@ export default function DashboardTab({
         </div>
       </div>
 
-      {/* Onboarding Stepper OR Validated Matches Grid */}
-      {!hasEverRun ? (
-        <div className="bg-white rounded-2xl border border-[#D5E9E6] p-4 sm:p-6 shadow-sm space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Get Started in 3 Simple Steps</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Follow each step below so JobPilot fetches and validates real jobs tailored strictly to your profile.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveTab(nextAction.tab)}
-              className="px-4 py-2.5 bg-[#0F766E] hover:bg-teal-800 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer transition-all"
-            >
-              <span>{nextAction.cta}</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {workflowSteps.map((step) => {
-              const Icon = step.icon;
-              return (
-                <button
-                  key={step.num}
-                  type="button"
-                  onClick={() => setActiveTab(step.tab)}
-                  className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
-                    step.done
-                      ? 'bg-[#E8F5F3]/60 border-[#B7DCD6] hover:border-[#99CDC5]'
-                      : 'bg-[#F3F9F8]/70 border-[#D5E9E6] hover:border-[#99CDC5] hover:bg-white'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold ${
-                        step.done ? 'bg-[#0F766E] text-white' : 'bg-white border border-[#D5E9E6] text-slate-700'
-                      }`}
-                    >
-                      {step.done ? <CheckCircle2 className="w-4 h-4" /> : step.num}
-                    </span>
-                    <Icon className={`w-4 h-4 ${step.done ? 'text-[#0F766E]' : 'text-slate-400'}`} />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-bold text-slate-900">{step.title}</h3>
-                    <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">{step.subtitle}</p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
+      {/* Validated Matches Grid after first run */}
+      {hasEverRun && (
         <div className="bg-white rounded-2xl border border-[#D5E9E6] p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between mb-5 border-b border-slate-100 pb-4 gap-3">
             <div>
