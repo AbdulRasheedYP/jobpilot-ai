@@ -633,7 +633,6 @@ export function useJobPilotWorkspace(showToast) {
         method: 'POST',
         body: JSON.stringify({
           run_type: 'FULL_CYCLE',
-          limit: Number(prefForm.max_results) || 15,
           background: true,
         }),
       });

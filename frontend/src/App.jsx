@@ -103,10 +103,6 @@ export default function App() {
             handleToggleBookmark={ws.handleToggleBookmark}
             hasEverRun={ws.hasEverRun}
             setActiveTab={ws.setActiveTab}
-            validatedOnly={ws.validatedOnly}
-            onToggleValidatedOnly={ws.handleToggleValidatedOnly}
-            lockedJobsCount={ws.lockedJobsCount}
-            onOpenUpgrade={ws.openUpgradeModal}
           />
         )}
 

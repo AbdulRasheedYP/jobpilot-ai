@@ -11,7 +11,6 @@ import {
   SearchX,
   Play,
   ShieldCheck,
-  Filter,
   Search,
   RefreshCw,
   Sparkles,
@@ -28,8 +27,6 @@ export default function JobsTab({
   handleToggleBookmark,
   hasEverRun,
   setActiveTab,
-  validatedOnly,
-  onToggleValidatedOnly,
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [remoteFilter, setRemoteFilter] = useState('all'); // 'all' | 'remote'
@@ -76,20 +73,6 @@ export default function JobsTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onToggleValidatedOnly(!validatedOnly)}
-            className={`flex-1 sm:flex-none justify-center px-3 py-2 text-xs font-semibold rounded-xl border flex items-center gap-1.5 cursor-pointer transition-all ${
-              validatedOnly
-                ? 'bg-[#E7E6ED] border-[#C4C7D8] text-[#1F1952]'
-                : 'bg-amber-50 border-amber-200 text-amber-800'
-            }`}
-            title="Toggle between strictly validated matches and all evaluated jobs"
-          >
-            <Filter className="w-3.5 h-3.5" />
-            <span>{validatedOnly ? 'Validated Only' : 'All Evaluated'}</span>
-          </button>
-
           <button
             onClick={() => setActiveTab('agent')}
             className="flex-1 sm:flex-none justify-center px-3.5 py-2 bg-[#24195D] hover:bg-[#1F1952] text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer"

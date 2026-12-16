@@ -83,8 +83,6 @@ describe('Billing Plans & Locked Teaser Cards', () => {
         initialLoading={false}
         hasEverRun={true}
         setActiveTab={vi.fn()}
-        validatedOnly={true}
-        onToggleValidatedOnly={vi.fn()}
       />
     );
 
