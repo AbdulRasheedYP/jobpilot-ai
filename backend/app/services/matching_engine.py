@@ -32,20 +32,87 @@ LOCATION_ALIASES = {
     "kochi": ("kochi", "cochin", "ernakulam", "infopark"),
     "ernakulam": ("ernakulam", "kochi", "cochin", "infopark"),
     "cochin": ("cochin", "kochi", "ernakulam"),
-    "kerala": ("kerala", "keralam", "kochi", "ernakulam", "trivandrum", "thiruvananthapuram", "calicut", "kozhikode", "thrissur", "technopark"),
+    "kerala": (
+        "kerala", "keralam", "kochi", "cochin", "ernakulam", "infopark",
+        "trivandrum", "thiruvananthapuram", "technopark", "calicut", "kozhikode", "cyberpark",
+        "thrissur", "trichur", "kollam", "quilon", "palakkad", "palghat",
+        "kannur", "cannanore", "kottayam", "alappuzha", "alleppey", "malappuram", "kasaragod",
+    ),
     "trivandrum": ("trivandrum", "thiruvananthapuram", "technopark"),
     "thiruvananthapuram": ("thiruvananthapuram", "trivandrum", "technopark"),
-    "calicut": ("calicut", "kozhikode"),
-    "bangalore": ("bangalore", "bengaluru"),
-    "bengaluru": ("bengaluru", "bangalore"),
+    "calicut": ("calicut", "kozhikode", "cyberpark"),
+    "kozhikode": ("kozhikode", "calicut", "cyberpark"),
+    "tamil nadu": ("tamil nadu", "tamilnadu", "chennai", "madras", "coimbatore", "madurai", "trichy", "tiruchirappalli", "salem", "hosur"),
+    "chennai": ("chennai", "madras", "tamil nadu", "tamilnadu"),
+    "bangalore": ("bangalore", "bengaluru", "karnataka"),
+    "bengaluru": ("bengaluru", "bangalore", "karnataka"),
+    "karnataka": ("karnataka", "bengaluru", "bangalore", "mysuru", "mysore", "mangalore", "mangaluru"),
     "mumbai": ("mumbai", "navi mumbai", "thane", "bombay"),
+    "pune": ("pune", "hinjewadi"),
     "delhi": ("delhi", "new delhi", "ncr", "noida", "gurgaon", "gurugram"),
     "gurugram": ("gurugram", "gurgaon", "delhi", "ncr"),
     "gurgaon": ("gurgaon", "gurugram", "delhi", "ncr"),
     "chennai": ("chennai", "madras"),
-    "hyderabad": ("hyderabad", "cyberabad", "secunderabad"),
-    "india": ("india", "in", "kerala", "keralam", "kochi", "ernakulam", "bangalore", "bengaluru", "chennai", "hyderabad", "mumbai", "pune", "delhi", "noida", "gurugram"),
+    "hyderabad": ("hyderabad", "cyberabad", "secunderabad", "telangana"),
+    "india": ("india", "in", "kerala", "keralam", "kochi", "ernakulam", "trivandrum", "thiruvananthapuram", "calicut", "kozhikode", "tamil nadu", "karnataka", "bangalore", "bengaluru", "chennai", "hyderabad", "mumbai", "pune", "delhi", "noida", "gurugram"),
 }
+
+CONFLICTING_INDIAN_REGIONS = {
+    "tamil nadu", "tamilnadu", "chennai", "madras", "coimbatore", "madurai", "trichy", "salem",
+    "karnataka", "bengaluru", "bangalore", "mysuru", "mysore", "mangalore",
+    "telangana", "hyderabad", "secunderabad", "andhra pradesh", "visakhapatnam", "vijayawada",
+    "maharashtra", "mumbai", "navi mumbai", "pune", "nagpur",
+    "delhi", "new delhi", "noida", "gurgaon", "gurugram", "haryana",
+    "kolkata", "west bengal", "ahmedabad", "gujarat", "jaipur", "rajasthan", "chandigarh", "lucknow",
+}
+
+FOREIGN_COUNTRY_KEYWORDS = {
+    "united states", "usa", "canada", "united kingdom", "uk", "germany",
+    "france", "netherlands", "australia", "singapore", "dubai", "uae", "europe",
+}
+
+
+def _expand_allowed_location_tokens(candidate_locs: List[str]) -> set:
+    allowed = set()
+    for raw_loc in candidate_locs:
+        loc = raw_loc.strip().lower()
+        if not loc:
+            continue
+        allowed.add(loc)
+        allowed.update(LOCATION_ALIASES.get(loc, (loc,)))
+        for tok in re.split(r"[,/]+", loc):
+            tok = tok.strip()
+            if len(tok) >= 2:
+                allowed.add(tok)
+                allowed.update(LOCATION_ALIASES.get(tok, (tok,)))
+    return allowed
+
+
+def _has_conflicting_region(candidate_locs: List[str], job_loc_lower: str, job_title_lower: str, is_remote: bool) -> bool:
+    """Reject jobs explicitly tied to a conflicting state/country when user picked a specific location."""
+    if not candidate_locs or any(g in candidate_locs for g in ("remote", "worldwide", "all")):
+        return False
+
+    allowed_tokens = _expand_allowed_location_tokens(candidate_locs)
+    combined_loc_text = f"{job_loc_lower} {job_title_lower}".strip()
+
+    # Check if job explicitly belongs to a foreign country not selected by user
+    if any(_word_in_text(fc, job_loc_lower) and fc not in allowed_tokens for fc in FOREIGN_COUNTRY_KEYWORDS):
+        if "india" in allowed_tokens or not any(tok in allowed_tokens for tok in ("us", "usa", "uk", "canada", "europe", "australia", "uae")):
+            return True
+
+    # If user picked specific Indian state(s)/city(ies) (without broad 'india'), block other Indian states/cities
+    if "india" not in allowed_tokens:
+        has_allowed_in_text = any(_word_in_text(tok, combined_loc_text) for tok in allowed_tokens if len(tok) >= 3)
+        conflicting = CONFLICTING_INDIAN_REGIONS - allowed_tokens
+        if not has_allowed_in_text and any(_word_in_text(c, combined_loc_text) for c in conflicting):
+            return True
+        if is_remote and job_loc_lower and job_loc_lower not in ("remote", "anywhere"):
+            # On remote jobs, reject if remote location names a conflicting Indian state/city
+            if any(_word_in_text(c, job_loc_lower) for c in conflicting):
+                return True
+
+    return False
 
 
 def _location_matches(candidate_locs: List[str], job_loc_lower: str) -> bool:
@@ -118,24 +185,62 @@ def _check_experience_compatibility(
     pref: JobPreference,
     job: Job,
 ) -> Tuple[str, Optional[str]]:
-    """Step 2 Gate: Verify candidate experience tier is compatible with job seniority."""
+    """Step 2 Gate: Strictly enforce candidate experience tier (prevent experienced jobs on Fresher filter)."""
     title_lower = (job.title or "").lower()
     exp_level = (job.experience_level or "").lower()
     desc_lower = (job.description or "").lower()
 
-    pref_levels = [lvl.lower() for lvl in (pref.experience_levels or [])]
+    pref_levels = {lvl.lower().strip() for lvl in (pref.experience_levels or []) if lvl and lvl.strip()}
     if not pref_levels and not (user.experience or []):
         # Only gate seniority when candidate has configured experience levels or experience entries
         return "PASS", None
 
     candidate_years = _estimate_candidate_experience_years(user)
     seeks_senior = any(lvl in pref_levels for lvl in ("senior", "lead", "mid", "manager", "director"))
+    fresher_only = "fresher" in pref_levels and not (pref_levels & {"junior", "mid", "senior", "lead", "manager", "director"})
+    entry_only = bool(pref_levels) and pref_levels.issubset({"fresher", "junior", "intern", "trainee", "entry"})
 
     job_is_senior = any(_word_in_text(k, title_lower) or _word_in_text(k, exp_level) for k in SENIOR_TITLE_KEYWORDS)
-    years_match = re.findall(r"\b(\d{1,2})\s*\+?\s*(?:years|yrs)\b", desc_lower)
-    max_req_years = max((int(y) for y in years_match if int(y) <= 25), default=0)
+    job_is_mid_or_exp = (
+        exp_level in ("mid", "senior", "lead")
+        or "experienced" in exp_level
+        or any(_word_in_text(k, title_lower) for k in ("mid-level", "mid level", "experienced"))
+    )
 
-    if (job_is_senior or max_req_years >= 5) and candidate_years < 2.5 and not seeks_senior:
+    # Extract ranges like "1-3 years", "2 - 5 yrs", "0 to 1 years"
+    range_matches = re.findall(r"\b(\d{1,2})\s*(?:-|to|–)\s*(\d{1,2})\s*\+?\s*(?:years|yrs)\b", f"{title_lower} {desc_lower}")
+    min_range_yrs = [int(a) for a, b in range_matches if int(b) <= 25]
+    max_range_yrs = [int(b) for a, b in range_matches if int(b) <= 25]
+
+    # Extract explicit minimums like "2+ years", "minimum 3 years", "requires 2 yrs experience"
+    single_matches = re.findall(r"(?:min(?:imum)?\s+|requires?\s+|at\s+least\s+)?(\d{1,2})\s*\+\s*(?:years|yrs)", f"{title_lower} {desc_lower}")
+    worded_matches = re.findall(r"(?:minimum|at\s+least|experience\s*[:\-]?)\s*(\d{1,2})\s*(?:years|yrs)", f"{title_lower} {desc_lower}")
+    explicit_mins = [int(y) for y in (single_matches + worded_matches) if int(y) <= 25]
+
+    all_years = re.findall(r"\b(\d{1,2})\s*\+?\s*(?:years|yrs)\b", f"{title_lower} {desc_lower}")
+    max_req_years = max([int(y) for y in all_years if int(y) <= 25] + max_range_yrs, default=0)
+    min_req_years = max(min_range_yrs + explicit_mins, default=0)
+
+    is_entry_tagged = any(_word_in_text(k, title_lower) or _word_in_text(k, exp_level) for k in JUNIOR_TITLE_KEYWORDS)
+
+    if fresher_only:
+        if job_is_senior or job_is_mid_or_exp:
+            return (
+                "FAIL",
+                f"Role '{job.title}' targets experienced/senior candidates, outside Fresher filter.",
+            )
+        if min_req_years >= 2 or max_req_years >= 3 or (min_req_years >= 1 and not is_entry_tagged and "0" not in range_matches):
+            return (
+                "FAIL",
+                f"Role '{job.title}' requires {min_req_years or max_req_years}+ years experience, outside Fresher filter.",
+            )
+    elif entry_only:
+        if job_is_senior or exp_level == "senior" or min_req_years >= 3 or max_req_years >= 4:
+            return (
+                "FAIL",
+                f"Role '{job.title}' requires senior/mid-level experience ({max_req_years or '3+'} yrs), outside entry-level filter.",
+            )
+    elif (job_is_senior or max_req_years >= 5) and candidate_years < 2.5 and not seeks_senior:
         return (
             "FAIL",
             f"Role '{job.title}' requires senior/experienced background, outside candidate's confirmed experience ({candidate_years} yrs).",
@@ -241,22 +346,34 @@ def check_eligibility(
             return False, details, reasons
         details["role_suitability"] = "PASS"
 
-    # 3. Work mode & Location check
+    # 3. Work mode & Strict Location check
     allowed_modes = [m.lower() for m in (pref.work_modes or ["remote", "onsite"])]
-    candidate_locs = [
-        l.strip().lower()
-        for l in (pref.target_countries or []) + (user.preferred_locations or [])
-        if l and l.strip()
+    pref_locs = [l.strip().lower() for l in (pref.target_countries or []) if l and l.strip()]
+    candidate_locs = pref_locs if pref_locs else [
+        l.strip().lower() for l in (user.preferred_locations or []) if l and l.strip()
     ]
+    job_loc_lower = (job.location or "").lower()
+
+    if _has_conflicting_region(candidate_locs, job_loc_lower, job_title_lower, bool(job.is_remote)):
+        details["work_mode"] = "FAIL"
+        reasons.append(f"Location '{job.location or job.title}' conflicts with target search locations ({', '.join(pref.target_countries or candidate_locs)}).")
+        return False, details, reasons
+
+    job_mode_blob = f"{job_title_lower} {(job.employment_type or '').lower()} {job_loc_lower}"
+    job_is_hybrid = "hybrid" in job_mode_blob
+
     if job.is_remote:
-        if "remote" in allowed_modes:
+        if "remote" in allowed_modes or ("hybrid" in allowed_modes and job_is_hybrid):
             details["work_mode"] = "PASS"
         else:
             details["work_mode"] = "FAIL"
             reasons.append("Job is remote but remote work is not enabled in preferences.")
             return False, details, reasons
     else:
-        job_loc_lower = (job.location or "").lower()
+        if "onsite" not in allowed_modes and not ("hybrid" in allowed_modes and job_is_hybrid):
+            details["work_mode"] = "FAIL"
+            reasons.append("Job is onsite/non-remote but only Remote work mode is selected in preferences.")
+            return False, details, reasons
         if _location_matches(candidate_locs, job_loc_lower):
             details["work_mode"] = "PASS"
         else:

@@ -123,11 +123,15 @@ class JSearchAdapter(JobSourceAdapter):
                     state = item.get("job_state") or ""
                     country = item.get("job_country") or ""
                     loc_parts = [p for p in (city, state, country) if p]
-                    job_location = (
-                        str(item.get("job_location") or "").strip()
-                        or (", ".join(loc_parts) if loc_parts else (loc_clean or "Remote"))
-                    )
                     is_remote = bool(item.get("job_is_remote", False))
+                    raw_job_loc = str(item.get("job_location") or "").strip()
+                    if raw_job_loc:
+                        job_location = raw_job_loc
+                    elif loc_parts:
+                        job_location = ", ".join(loc_parts)
+                    else:
+                        # Never invent a query location fallback for onsite jobs with missing location metadata
+                        job_location = "Remote" if is_remote else ""
 
                     posted_at = parse_posted_at(item.get("job_posted_at_datetime_utc"))
 
@@ -136,6 +140,20 @@ class JSearchAdapter(JobSourceAdapter):
                     skills = item.get("job_required_skills") or []
                     if not isinstance(skills, list):
                         skills = []
+
+                    req_exp = item.get("job_required_experience") or {}
+                    exp_months = req_exp.get("required_experience_in_months") if isinstance(req_exp, dict) else None
+                    no_exp_req = bool(req_exp.get("no_experience_required")) if isinstance(req_exp, dict) else False
+                    exp_level_str: Optional[str] = None
+                    if no_exp_req:
+                        exp_level_str = "fresher"
+                    elif isinstance(exp_months, (int, float)) and exp_months > 0:
+                        if exp_months <= 12:
+                            exp_level_str = "junior"
+                        elif exp_months <= 48:
+                            exp_level_str = "mid"
+                        else:
+                            exp_level_str = "senior"
 
                     emp_type = item.get("job_employment_type")
                     if not emp_type and isinstance(item.get("job_employment_types"), list) and item["job_employment_types"]:
@@ -147,11 +165,12 @@ class JSearchAdapter(JobSourceAdapter):
                             title=title,
                             company_name=str(item.get("employer_name") or "Unknown Company").strip(),
                             description=str(item.get("job_description") or f"{title} listing").strip(),
-                            location="Remote" if (is_remote and not loc_parts and not item.get("job_location")) else job_location,
+                            location="Remote" if (is_remote and not loc_parts and not raw_job_loc) else job_location,
                             is_remote=is_remote,
                             application_url=job_url,
                             canonical_url=normalize_url(job_url),
                             employment_type=str(emp_type or "Full-time"),
+                            experience_level=exp_level_str,
                             salary_min=int(sal_min) if isinstance(sal_min, (int, float)) and sal_min > 0 else None,
                             salary_max=int(sal_max) if isinstance(sal_max, (int, float)) and sal_max > 0 else None,
                             currency=str(item.get("job_salary_currency") or "INR"),
@@ -160,6 +179,7 @@ class JSearchAdapter(JobSourceAdapter):
                             raw_payload={
                                 "publisher": item.get("job_publisher"),
                                 "highlights": item.get("job_highlights"),
+                                "required_experience_in_months": exp_months,
                             },
                         )
                     )

@@ -248,3 +248,251 @@ def test_eligibility_date_freshness_expired():
     assert details["date_freshness"] == "FAIL"
     assert "older than the 3-day search threshold" in reasons[0]
 
+
+def test_strict_kerala_rejects_tamil_nadu_and_foreign_remote():
+    user = UserProfile(
+        id=uuid.uuid4(),
+        full_name="Arjun",
+        email="arjun@test.com",
+        hashed_password="pw",
+        preferred_locations=["India", "Chennai"],  # Stale profile value must NOT override pref.target_countries
+    )
+    pref = JobPreference(
+        id=uuid.uuid4(),
+        user_profile_id=user.id,
+        target_roles=["Python Developer"],
+        target_countries=["Kerala"],
+        work_modes=["remote", "onsite"],
+    )
+
+    tn_job = Job(
+        id=uuid.uuid4(),
+        title="Python Developer",
+        company_name="Chennai Tech",
+        description="Python Django role",
+        location="Chennai, Tamil Nadu, India",
+        is_remote=False,
+        application_url="https://chennaitech.io/jobs/1",
+        canonical_url="https://chennaitech.io/jobs/1",
+    )
+    ok_tn, det_tn, _ = check_eligibility(user, pref, tn_job)
+    assert ok_tn is False
+    assert det_tn["work_mode"] == "FAIL"
+
+    us_remote_job = Job(
+        id=uuid.uuid4(),
+        title="Python Developer",
+        company_name="SF Remote",
+        description="Remote Python job",
+        location="San Francisco, CA, United States",
+        is_remote=True,
+        application_url="https://sfremote.io/jobs/1",
+        canonical_url="https://sfremote.io/jobs/1",
+    )
+    ok_us, det_us, _ = check_eligibility(user, pref, us_remote_job)
+    assert ok_us is False
+    assert det_us["work_mode"] == "FAIL"
+
+    kochi_job = Job(
+        id=uuid.uuid4(),
+        title="Python Developer",
+        company_name="Infopark Studio",
+        description="Python FastAPI job in Infopark",
+        location="Kochi, Keralam, India",
+        is_remote=False,
+        application_url="https://infopark.io/jobs/1",
+        canonical_url="https://infopark.io/jobs/1",
+    )
+    ok_kochi, _, _ = check_eligibility(user, pref, kochi_job)
+    assert ok_kochi is True
+
+
+def test_strict_fresher_rejects_experienced_and_mid_level_jobs():
+    user = UserProfile(id=uuid.uuid4(), full_name="Arjun", email="arjun2@test.com", hashed_password="pw")
+    pref = JobPreference(
+        id=uuid.uuid4(),
+        user_profile_id=user.id,
+        target_roles=["Python Developer"],
+        target_countries=["Kerala"],
+        work_modes=["remote", "onsite"],
+        experience_levels=["fresher"],
+    )
+
+    two_plus_job = Job(
+        id=uuid.uuid4(),
+        title="Python Developer",
+        company_name="Kochi Co",
+        description="Looking for a developer with 2+ years of experience in Django and FastAPI.",
+        location="Kochi, Kerala",
+        is_remote=False,
+        application_url="https://kochico.io/jobs/2plus",
+        canonical_url="https://kochico.io/jobs/2plus",
+    )
+    ok_2p, det_2p, _ = check_eligibility(user, pref, two_plus_job)
+    assert ok_2p is False
+    assert det_2p["experience_compatibility"] == "FAIL"
+
+    range_job = Job(
+        id=uuid.uuid4(),
+        title="Backend Python Engineer",
+        company_name="Kochi Co 2",
+        description="Experience required: 1-3 years in Python backend APIs.",
+        location="Kochi, Kerala",
+        is_remote=False,
+        experience_level="mid",
+        application_url="https://kochico.io/jobs/1to3",
+        canonical_url="https://kochico.io/jobs/1to3",
+    )
+    ok_rng, det_rng, _ = check_eligibility(user, pref, range_job)
+    assert ok_rng is False
+    assert det_rng["experience_compatibility"] == "FAIL"
+
+    fresher_job = Job(
+        id=uuid.uuid4(),
+        title="Junior Python Trainee",
+        company_name="Kochi Starter",
+        description="Freshers with 0-1 years experience welcome. Python & Django.",
+        location="Kochi, Kerala",
+        is_remote=False,
+        experience_level="fresher",
+        application_url="https://kochistarter.io/jobs/fresh",
+        canonical_url="https://kochistarter.io/jobs/fresh",
+    )
+    ok_fr, _, _ = check_eligibility(user, pref, fresher_job)
+    assert ok_fr is True
+
+
+def test_strict_remote_only_work_mode_rejects_onsite_jobs():
+    user = UserProfile(id=uuid.uuid4(), full_name="Maya", email="maya@test.com", hashed_password="pw")
+    pref = JobPreference(
+        id=uuid.uuid4(),
+        user_profile_id=user.id,
+        target_roles=["Python Developer"],
+        target_countries=["Kerala", "Remote"],
+        work_modes=["remote"],
+    )
+    onsite_kochi_job = Job(
+        id=uuid.uuid4(),
+        title="Python Developer",
+        company_name="Infopark Tech",
+        description="Full-time onsite in Kochi",
+        location="Kochi, Kerala",
+        is_remote=False,
+        application_url="https://infopark.io/jobs/onsite",
+        canonical_url="https://infopark.io/jobs/onsite",
+    )
+    ok_onsite, det_onsite, _ = check_eligibility(user, pref, onsite_kochi_job)
+    assert ok_onsite is False
+    assert det_onsite["work_mode"] == "FAIL"
+
+    remote_job = Job(
+        id=uuid.uuid4(),
+        title="Python Developer",
+        company_name="Remote Tech",
+        description="100% remote Python role",
+        location="Remote",
+        is_remote=True,
+        application_url="https://remotetech.io/jobs/1",
+        canonical_url="https://remotetech.io/jobs/1",
+    )
+    ok_rem, _, _ = check_eligibility(user, pref, remote_job)
+    assert ok_rem is True
+
+
+@pytest.mark.asyncio
+async def test_updating_preferences_revalidates_existing_matches(
+    async_client: AsyncClient, auth_headers: dict, test_user: UserProfile, db_session
+):
+    from backend.app.models.job import Job, JobSource
+    from backend.app.models.job_match import JobMatch
+
+    await async_client.put(
+        "/api/v1/preferences",
+        headers=auth_headers,
+        json={
+            "target_roles": ["Python Developer"],
+            "target_countries": ["India"],
+            "work_modes": ["remote", "onsite"],
+            "experience_levels": ["fresher", "junior"],
+            "min_match_score": 50,
+            "posted_within_days": 7,
+        },
+    )
+
+    src = JobSource(id=uuid.uuid4(), name="Test", code="pref_reval_test", adapter_class="RemotiveAdapter", is_enabled=True)
+    db_session.add(src)
+    db_session.flush()
+
+    tn_job = Job(
+        id=uuid.uuid4(),
+        source_id=src.id,
+        external_id="tn-1",
+        company_name="Chennai Tech",
+        title="Python Developer",
+        description="Python backend role",
+        location="Chennai, Tamil Nadu",
+        is_remote=False,
+        skills_required=["Python"],
+        application_url="https://chennai.io/1",
+        canonical_url="https://chennai.io/1",
+        is_active=True,
+    )
+    kochi_job = Job(
+        id=uuid.uuid4(),
+        source_id=src.id,
+        external_id="kl-1",
+        company_name="Kochi Tech",
+        title="Python Developer",
+        description="Python backend role",
+        location="Kochi, Kerala",
+        is_remote=False,
+        skills_required=["Python"],
+        application_url="https://kochi.io/1",
+        canonical_url="https://kochi.io/1",
+        is_active=True,
+    )
+    db_session.add_all([tn_job, kochi_job])
+    db_session.flush()
+
+    db_session.add_all([
+        JobMatch(
+            id=uuid.uuid4(),
+            job_id=tn_job.id,
+            user_profile_id=test_user.id,
+            overall_score=85.0,
+            eligibility_passed=True,
+            decision_reasons=[],
+            eligibility_details={},
+            score_breakdown={},
+            matched_skills=["Python"],
+            missing_skills=[],
+        ),
+        JobMatch(
+            id=uuid.uuid4(),
+            job_id=kochi_job.id,
+            user_profile_id=test_user.id,
+            overall_score=85.0,
+            eligibility_passed=True,
+            decision_reasons=[],
+            eligibility_details={},
+            score_breakdown={},
+            matched_skills=["Python"],
+            missing_skills=[],
+        ),
+    ])
+    db_session.commit()
+
+    # Tighten location strictly to Kerala -> Chennai must immediately drop out on /jobs?validated_only=true
+    upd = await async_client.put(
+        "/api/v1/preferences",
+        headers=auth_headers,
+        json={"target_countries": ["Kerala"]},
+    )
+    assert upd.status_code == 200
+
+    jobs_resp = await async_client.get("/api/v1/jobs?validated_only=true", headers=auth_headers)
+    assert jobs_resp.status_code == 200
+    titles_locs = [item["location"] for item in jobs_resp.json()["items"]]
+    assert "Kochi, Kerala" in titles_locs
+    assert "Chennai, Tamil Nadu" not in titles_locs
+

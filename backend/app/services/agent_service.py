@@ -305,6 +305,8 @@ async def _run_discovery_stage(
 
     skills_preview = ", ".join(plan["cv_skills_used"]) or "none listed"
     levels_preview = ", ".join(plan["experience_levels"]) or "any"
+    modes_preview = ", ".join(allowed_modes) or "any"
+    freshness_label = f"{plan['posted_within_days']}d" if plan.get("posted_within_days") else "any"
     log_event(
         db,
         run.id,
@@ -312,12 +314,16 @@ async def _run_discovery_stage(
         "PLAN_CREATED",
         (
             f"Budgeted plan: max {plan['max_api_calls']} API calls across {len(plan['planned_waves'])} waves "
-            f"(limit: top {plan['max_qualified_limit']} jobs, skills: [{skills_preview}], "
-            f"level: [{levels_preview}], score >= {plan['min_match_score']}%)."
+            f"(limit: top {plan['max_qualified_limit']} jobs, loc: [{', '.join(plan['locations'])}], "
+            f"mode: [{modes_preview}], level: [{levels_preview}], posted <= {freshness_label}, "
+            f"skills: [{skills_preview}], score >= {plan['min_match_score']}%)."
         ),
         {
             "queries": plan["queries"],
             "locations": plan["locations"],
+            "work_modes": allowed_modes,
+            "posted_within_days": plan.get("posted_within_days"),
+            "min_match_score": plan["min_match_score"],
             "sources": plan["source_codes"],
             "max_api_calls": plan["max_api_calls"],
             "max_qualified_limit": plan["max_qualified_limit"],
@@ -349,22 +355,33 @@ async def _run_discovery_stage(
             },
         )
 
+    import inspect
+    rejection_breakdown: Dict[str, int] = {}
+    discover_kwargs: Dict[str, Any] = {
+        "db": db,
+        "sources": plan["sources"],
+        "search_terms": plan["queries"],
+        "locations": plan["locations"],
+        "posted_within_days": plan["posted_within_days"],
+        "remote_only": plan["remote_only"],
+        "onsite_only": plan["onsite_only"],
+        "experience_levels": plan["experience_levels"],
+        "user": user,
+        "pref": pref,
+        "planned_waves": plan["planned_waves"],
+        "max_qualified_limit": plan["max_qualified_limit"],
+        "on_wave_progress": _on_wave_progress,
+        "should_stop": lambda: _check_run_stopped_flag(db, run),
+    }
+    if "rejection_breakdown" in inspect.signature(discover_and_ingest_concurrent).parameters:
+        discover_kwargs["rejection_breakdown"] = rejection_breakdown
+
     total_fetched, new_jobs, rejected_count, touched_job_ids = await discover_and_ingest_concurrent(
-        db=db,
-        sources=plan["sources"],
-        search_terms=plan["queries"],
-        locations=plan["locations"],
-        posted_within_days=plan["posted_within_days"],
-        remote_only=plan["remote_only"],
-        onsite_only=plan["onsite_only"],
-        experience_levels=plan["experience_levels"],
-        user=user,
-        pref=pref,
-        planned_waves=plan["planned_waves"],
-        max_qualified_limit=plan["max_qualified_limit"],
-        on_wave_progress=_on_wave_progress,
-        should_stop=lambda: _check_run_stopped_flag(db, run),
+        **discover_kwargs
     )
+
+    breakdown_parts = [f"{k.replace('_', ' ')}: {v}" for k, v in rejection_breakdown.items() if v > 0]
+    breakdown_text = f" ({', '.join(breakdown_parts)})" if breakdown_parts else ""
 
     run.jobs_discovered = new_jobs
     db.commit()
@@ -374,12 +391,13 @@ async def _run_discovery_stage(
         "VALIDATION",
         "PRE_DB_VALIDATION_COMPLETED",
         (
-            f"Fetched {total_fetched} listings -> In-memory Validator rejected {rejected_count} mismatches, "
+            f"Fetched {total_fetched} listings -> Validator filtered {rejected_count} mismatches{breakdown_text}, "
             f"stored {len(touched_job_ids)} qualified matches ({new_jobs} new)."
         ),
         {
             "total_fetched": total_fetched,
             "rejected_in_memory": rejected_count,
+            "rejection_breakdown": rejection_breakdown,
             "qualified_count": len(touched_job_ids),
             "new_jobs": new_jobs,
         },

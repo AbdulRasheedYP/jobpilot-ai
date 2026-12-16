@@ -370,6 +370,7 @@ async def discover_and_ingest_concurrent(
     per_call_timeout: float = 30.0,
     on_wave_progress: Optional[Callable[[int, int, int, int], None]] = None,
     should_stop: Optional[Callable[[], bool]] = None,
+    rejection_breakdown: Optional[Dict[str, int]] = None,
 ) -> Tuple[int, int, int, List[uuid.UUID]]:
     """
     Execute budgeted API waves concurrently with early-stopping once `max_qualified_limit`
@@ -423,6 +424,10 @@ async def discover_and_ingest_concurrent(
         seen_canon, seen_fps = set(), set()
     total_fetched = 0
     rejected_count = 0
+    stats = rejection_breakdown if rejection_breakdown is not None else {}
+
+    def _bump(key: str) -> None:
+        stats[key] = stats.get(key, 0) + 1
 
     for wave_idx, wave in enumerate(waves, start=1):
         if should_stop is not None and should_stop():
@@ -446,15 +451,30 @@ async def discover_and_ingest_concurrent(
             for payload in res:
                 canon_url = payload.canonical_url or normalize_url(payload.application_url)
                 if canon_url in seen_canon:
+                    _bump("duplicate_or_seen")
                     continue
                 fp = _job_fingerprint(getattr(payload, "company_name", None), getattr(payload, "title", None))
                 if fp and fp in seen_fps:
+                    _bump("duplicate_or_seen")
                     continue
 
                 if validator_fn is not None:
-                    is_qualified, match_score, _ = validator_fn(user, pref, src.code, src.id, payload)
+                    is_qualified, match_score, reject_reason = validator_fn(user, pref, src.code, src.id, payload)
                     if not is_qualified:
                         rejected_count += 1
+                        r_low = (reject_reason or "").lower()
+                        if "below threshold" in r_low:
+                            _bump("below_min_score")
+                        elif "experience" in r_low or "senior" in r_low or "fresher" in r_low:
+                            _bump("experience_mismatch")
+                        elif "location" in r_low or "remote" in r_low:
+                            _bump("location_or_work_mode")
+                        elif "older than" in r_low:
+                            _bump("expired_date")
+                        elif "role" in r_low:
+                            _bump("role_mismatch")
+                        else:
+                            _bump("other_gate")
                         continue
                 else:
                     match_score = 0.0
