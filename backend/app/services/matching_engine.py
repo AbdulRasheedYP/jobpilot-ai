@@ -13,6 +13,20 @@ from backend.app.adapters.sources.base import is_valid_external_job_url
 STOP_WORDS = {"and", "the", "for", "with", "level", "core", "general", "to", "in", "of", "at", "by", "on"}
 SENIOR_TITLE_KEYWORDS = {"senior", "sr", "lead", "principal", "staff", "architect", "director", "head", "vp", "manager"}
 JUNIOR_TITLE_KEYWORDS = {"intern", "trainee", "fresher", "entry", "junior", "jr", "associate", "graduate"}
+GENERIC_SOFTWARE_TITLES = ("software engineer", "software developer", "sde", "web developer", "application developer")
+
+
+def _normalize_compound_role_text(text: str) -> str:
+    """Normalize compound tech role terms so Full-Stack/Fullstack and Back-End/Backend match consistently."""
+    norm = (text or "").lower()
+    for pat, repl in (
+        (r"\bfull[\s\-_]*stack\b", "fullstack"),
+        (r"\bback[\s\-_]*end\b", "backend"),
+        (r"\bfront[\s\-_]*end\b", "frontend"),
+        (r"\bdev[\s\-_]*ops\b", "devops"),
+    ):
+        norm = re.sub(pat, repl, norm)
+    return norm
 
 LOCATION_ALIASES = {
     "kochi": ("kochi", "cochin", "ernakulam", "infopark"),
@@ -181,24 +195,45 @@ def check_eligibility(
         return False, details, reasons
     details["company_exclusion"] = "PASS"
 
-    # 2. Target Role suitability check (strict word-boundary alignment when target_roles is configured)
+    # 2. Target Role suitability check (compound-normalized + CV-verified software title alignment)
     target_roles = [r.lower().strip() for r in (pref.target_roles or []) if r and r.strip()]
     job_title_lower = (job.title or "").lower()
+    norm_job_title = _normalize_compound_role_text(job_title_lower)
 
     if not target_roles:
         details["role_suitability"] = "PASS"
     else:
         title_matches = False
         for target_role in target_roles:
-            if target_role == job_title_lower or target_role in job_title_lower:
+            norm_target = _normalize_compound_role_text(target_role)
+            if norm_target == norm_job_title or norm_target in norm_job_title:
                 title_matches = True
                 break
-            role_words = [w for w in re.split(r"[\s,/()-]+", target_role) if len(w) >= 2 and w not in STOP_WORDS]
+            role_words = [w for w in re.split(r"[\s,/()-]+", norm_target) if len(w) >= 2 and w not in STOP_WORDS]
             non_generic = [w for w in role_words if w not in {"developer", "engineer", "executive", "analyst", "manager", "associate", "specialist", "intern", "trainee"}]
             words_to_match = non_generic if non_generic else role_words
-            if words_to_match and any(_word_in_text(w, job_title_lower) for w in words_to_match):
+            if words_to_match and any(_word_in_text(w, norm_job_title) for w in words_to_match):
                 title_matches = True
                 break
+
+        # Allow general Software Engineer / SDE / Web Developer postings when job explicitly overlaps candidate CV skills
+        if not title_matches and any(gt in norm_job_title for gt in GENERIC_SOFTWARE_TITLES):
+            seeks_software_role = any(
+                k in " ".join(target_roles)
+                for k in ("developer", "engineer", "backend", "fullstack", "full-stack", "frontend", "ai", "sde", "software")
+            )
+            if seeks_software_role:
+                cv_skills_lower = [
+                    (s.strip().lower() if isinstance(s, str) else str(s.get("name", "")).strip().lower())
+                    for s in (user.skills or [])
+                    if s
+                ]
+                job_skill_blob = " ".join(
+                    [norm_job_title, (job.description or "").lower()]
+                    + [str(s).lower() for s in (job.skills_required or []) if s]
+                )
+                if any(_word_in_text(sk, job_skill_blob) for sk in cv_skills_lower if sk):
+                    title_matches = True
 
         if not title_matches:
             details["role_suitability"] = "FAIL"
@@ -346,18 +381,23 @@ def calculate_match_score(
 
     # --- 2. Role & Responsibility Match (Weight: 25%) ---
     title_lower = (job.title or "").lower()
+    norm_title = _normalize_compound_role_text(title_lower)
     target_roles = [r.lower().strip() for r in (pref.target_roles or ["Python Developer"]) if r and r.strip()]
 
     role_ratio = 0.0
     for tr in target_roles:
-        if tr == title_lower:
+        norm_tr = _normalize_compound_role_text(tr)
+        if norm_tr == norm_title:
             role_ratio = 1.0
             break
-        role_words = [w for w in re.split(r"[\s,/()-]+", tr) if len(w) >= 2 and w not in STOP_WORDS]
-        if role_words and all(_word_in_text(w, title_lower) for w in role_words):
+        role_words = [w for w in re.split(r"[\s,/()-]+", norm_tr) if len(w) >= 2 and w not in STOP_WORDS]
+        if role_words and all(_word_in_text(w, norm_title) for w in role_words):
             role_ratio = max(role_ratio, 0.92)
-        elif any(_word_in_text(w, title_lower) for w in role_words if len(w) > 3 and w not in {"full", "lead"}):
-            role_ratio = max(role_ratio, 0.75)
+        elif any(_word_in_text(w, norm_title) for w in role_words if len(w) > 3 and w not in {"full", "lead"}):
+            role_ratio = max(role_ratio, 0.78)
+
+    if role_ratio == 0.0 and any(gt in norm_title for gt in GENERIC_SOFTWARE_TITLES) and matched_skills:
+        role_ratio = 0.76
 
     role_score = round(role_ratio * 25.0, 1)
     reasons.append(f"Role title alignment: {job.title} ({role_score}/25 pts)")

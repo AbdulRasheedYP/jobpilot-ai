@@ -283,6 +283,11 @@ export default function AgentSettingsTab({
                 </button>
               ))}
             </div>
+            {Number(prefForm.min_match_score) >= 76 && (
+              <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                High strictness (&ge;76%) filters out solid 65–75% matches. Use <strong>65% Balanced</strong> for more results.
+              </p>
+            )}
           </div>
         </div>
       </div>

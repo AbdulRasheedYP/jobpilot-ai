@@ -92,6 +92,58 @@ def test_match_score_strong_fit():
     assert abs(breakdown_sum - result["overall_score"]) < 0.2
 
 
+def test_compound_fullstack_and_cv_verified_software_engineer_alignment():
+    user = UserProfile(
+        id=uuid.uuid4(),
+        full_name="Rasheed YP",
+        email="rasheed@test.com",
+        hashed_password="pw",
+        skills=["Python", "Django", "FastAPI", "React.js"],
+        education=[{"institution": "Calicut", "degree": "B.Com", "graduation_year": 2025}],
+    )
+    pref = JobPreference(
+        id=uuid.uuid4(),
+        user_profile_id=user.id,
+        target_roles=["Python Backend Developer", "Full-Stack Developer"],
+        target_countries=["India"],
+        work_modes=["remote", "onsite"],
+        experience_levels=["fresher"],
+    )
+
+    fullstack_job = Job(
+        id=uuid.uuid4(),
+        title="Python Fullstack Engineer",
+        company_name="Kochi Labs",
+        description="Build apps with Python, Django, FastAPI, React.js.",
+        skills_required=["Python", "Django", "React.js"],
+        location="Kochi, India",
+        is_remote=False,
+        application_url="https://kochilabs.io/jobs/1",
+        canonical_url="https://kochilabs.io/jobs/1",
+    )
+    passed_fs, _, _ = check_eligibility(user, pref, fullstack_job)
+    assert passed_fs is True
+    score_fs = calculate_match_score(user, pref, fullstack_job)
+    assert score_fs["score_breakdown"]["role_match"] >= 18.0
+
+    sde_job = Job(
+        id=uuid.uuid4(),
+        title="Associate Software Engineer",
+        company_name="Tech India",
+        description="Entry level engineer working on Django REST APIs and FastAPI services.",
+        skills_required=["Django", "FastAPI"],
+        location="Bengaluru, India",
+        is_remote=False,
+        application_url="https://techindia.io/jobs/2",
+        canonical_url="https://techindia.io/jobs/2",
+    )
+    passed_sde, details_sde, _ = check_eligibility(user, pref, sde_job)
+    assert passed_sde is True
+    assert details_sde["role_suitability"] == "PASS"
+    score_sde = calculate_match_score(user, pref, sde_job)
+    assert score_sde["score_breakdown"]["role_match"] >= 18.0
+
+
 @pytest.mark.asyncio
 async def test_matches_api_flow(async_client: AsyncClient, auth_headers: dict):
     # 1. Sync jobs first so there are listings in DB

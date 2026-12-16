@@ -111,8 +111,7 @@ def build_targeted_api_queries(
     for role in clean_roles[:3]:
         _add_query(role)
 
-    # 2. Enrich top roles with verified concise CV skill / seniority prefix as precision follow-ups
-    top_skill = clean_skills[0] if clean_skills else None
+    # 2. Enrich top roles with verified concise CV skill first (high recall), then optional entry prefix
     entry_prefix = "Fresher" if levels == {"fresher"} else "Junior"
 
     for role in clean_roles[:2]:
@@ -120,10 +119,11 @@ def build_targeted_api_queries(
         role_tokens = set(role_lower.replace("/", " ").split())
         has_seniority = bool(role_tokens & SENIORITY_WORDS)
 
-        if top_skill and top_skill.lower() not in role_lower:
+        follow_skill = next((s for s in clean_skills if s.lower() not in role_lower), None)
+        if follow_skill:
+            _add_query(f"{role} {follow_skill}")
             if entry_only and not has_seniority:
-                _add_query(f"{entry_prefix} {role} {top_skill}")
-            _add_query(f"{role} {top_skill}")
+                _add_query(f"{entry_prefix} {role} {follow_skill}")
         elif entry_only and not has_seniority:
             _add_query(f"{entry_prefix} {role}")
 
