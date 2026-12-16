@@ -381,9 +381,22 @@ def check_eligibility(
             reasons.append(f"Location '{job.location}' does not match candidate target search locations ({', '.join(pref.target_countries or [])}).")
             return False, details, reasons
 
-    # 4. Date freshness check
+    # 4. Date freshness check (covers both posted_at timestamp and stale relative-age text in aggregator titles)
     freshness_days = getattr(pref, "posted_within_days", None)
     if freshness_days and freshness_days > 0:
+        age_match = re.search(r"\b(\d+)\s+(day|days|week|weeks|month|months|year|years)\s+ago\b", job_title_lower)
+        if age_match:
+            qty = int(age_match.group(1))
+            unit = age_match.group(2)
+            mult = 365 if "year" in unit else 30 if "month" in unit else 7 if "week" in unit else 1
+            title_age_days = qty * mult
+            if title_age_days > freshness_days:
+                details["date_freshness"] = "FAIL"
+                reasons.append(
+                    f"Listing title states '{age_match.group(0)}' ({title_age_days}d ago), older than the {freshness_days}-day search threshold."
+                )
+                return False, details, reasons
+
         job_date = job.posted_at or job.created_at
         if job_date:
             now = datetime.now(timezone.utc)

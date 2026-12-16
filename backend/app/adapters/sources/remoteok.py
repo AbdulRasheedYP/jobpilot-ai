@@ -38,6 +38,11 @@ class RemoteOKAdapter(JobSourceAdapter):
         experience_levels: Optional[List[str]] = None,
     ) -> List[JobPayload]:
         jobs: List[JobPayload] = []
+        self.last_raw_count = 0
+        self.last_filter_breakdown = {}
+        dropped_url = 0
+        dropped_role = 0
+        dropped_loc = 0
         headers = {"User-Agent": "JobPilot-AI/2.0 (https://jobpilot-ai.abdulrasheedyp.site)"}
 
         try:
@@ -51,13 +56,14 @@ class RemoteOKAdapter(JobSourceAdapter):
                 if not isinstance(raw_items, list):
                     return []
 
-                for item in raw_items:
-                    if not isinstance(item, dict) or not item.get("position"):
-                        continue
+                job_rows = [it for it in raw_items if isinstance(it, dict) and it.get("position")]
+                self.last_raw_count = len(job_rows)
 
+                for item in job_rows:
                     title = str(item.get("position") or "").strip()
                     job_url = str(item.get("apply_url") or item.get("url") or "").strip()
                     if not title or not is_valid_external_job_url(job_url):
+                        dropped_url += 1
                         continue
 
                     tags = item.get("tags") or []
@@ -69,9 +75,11 @@ class RemoteOKAdapter(JobSourceAdapter):
                     if search_term:
                         content = f"{title} {' '.join(str(t) for t in tags)} {clean_desc[:1000]}".lower()
                         if not matches_search_query(content, search_term):
+                            dropped_role += 1
                             continue
 
                     if not location_matches_remote_pool(location, req_loc):
+                        dropped_loc += 1
                         continue
 
                     posted_at = parse_posted_at(item.get("epoch") or item.get("date"))
@@ -103,4 +111,10 @@ class RemoteOKAdapter(JobSourceAdapter):
         except Exception as e:
             logger.error(f"Error fetching jobs from RemoteOK: {e}")
 
+        if dropped_role > 0:
+            self.last_filter_breakdown["role_mismatch"] = dropped_role
+        if dropped_loc > 0:
+            self.last_filter_breakdown["location_or_work_mode"] = dropped_loc
+        if dropped_url > 0:
+            self.last_filter_breakdown["other_gate"] = dropped_url
         return jobs

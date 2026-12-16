@@ -80,7 +80,7 @@ class JSearchAdapter(JobSourceAdapter):
         params: Dict[str, Any] = {
             "query": query_str,
             "page": str(page),
-            "num_pages": "3",
+            "num_pages": "5",
             "country": resolve_country_code(loc_clean, default="in"),
             "date_posted": _map_jsearch_date_posted(posted_within_days),
         }
@@ -95,8 +95,11 @@ class JSearchAdapter(JobSourceAdapter):
         }
 
         jobs: List[JobPayload] = []
+        self.last_raw_count = 0
+        self.last_filter_breakdown = {}
+        dropped_invalid = 0
         try:
-            async with httpx.AsyncClient(timeout=40.0) as client:
+            async with httpx.AsyncClient(timeout=50.0) as client:
                 response = await client.get(self.BASE_URL, params=params, headers=headers)
                 if response.status_code == 404:
                     response = await client.get(self.LEGACY_URL, params=params, headers=headers)
@@ -113,10 +116,13 @@ class JSearchAdapter(JobSourceAdapter):
                 else:
                     items_list = []
 
+                self.last_raw_count = len(items_list)
+                dropped_invalid = 0
                 for item in items_list:
                     title = str(item.get("job_title") or "").strip()
                     job_url = str(item.get("job_apply_link") or "").strip()
                     if not title or not is_valid_external_job_url(job_url):
+                        dropped_invalid += 1
                         continue
 
                     city = item.get("job_city") or ""
@@ -186,4 +192,6 @@ class JSearchAdapter(JobSourceAdapter):
         except Exception as e:
             logger.error(f"Error fetching jobs from JSearch API: {e}")
 
+        if dropped_invalid > 0:
+            self.last_filter_breakdown["other_gate"] = dropped_invalid
         return jobs

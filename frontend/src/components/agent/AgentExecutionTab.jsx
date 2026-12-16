@@ -1,17 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
-  ArrowRight,
   Check,
   ChevronRight,
   Compass,
   Database,
   Filter,
+  Layers,
   Play,
   Radar,
   RefreshCw,
   Sparkles,
   Square,
+  TrendingUp,
 } from 'lucide-react';
 import { ExecutionSkeleton } from '../layout/Skeletons';
 
@@ -24,14 +25,14 @@ const PIPELINE_STAGES = [
 ];
 
 const BREAKDOWN_LABELS = [
-  { key: 'location_or_work_mode', label: 'Location / Work Mode', tone: 'bg-amber-50 text-amber-800 border-amber-200' },
-  { key: 'experience_mismatch', label: 'Experience Level', tone: 'bg-orange-50 text-orange-800 border-orange-200' },
-  { key: 'expired_date', label: 'Date Window', tone: 'bg-slate-100 text-slate-700 border-slate-200' },
-  { key: 'role_mismatch', label: 'Role Mismatch', tone: 'bg-rose-50 text-rose-800 border-rose-200' },
-  { key: 'below_min_score', label: 'Below Min Score', tone: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
-  { key: 'duplicate_or_seen', label: 'Already Seen / Dupes', tone: 'bg-slate-100 text-slate-600 border-slate-200' },
-  { key: 'trimmed_overflow', label: 'Overflow Trimmed', tone: 'bg-[#E7E6ED] text-[#1F1952] border-[#C4C7D8]' },
-  { key: 'other_gate', label: 'Other Rules', tone: 'bg-slate-100 text-slate-600 border-slate-200' },
+  { key: 'experience_mismatch', label: 'Experience Level', dot: 'bg-[#24195D]' },
+  { key: 'location_or_work_mode', label: 'Location / Work Mode', dot: 'bg-indigo-400' },
+  { key: 'below_min_score', label: 'Below Min Score', dot: 'bg-slate-500' },
+  { key: 'duplicate_or_seen', label: 'Already Seen / Dupes', dot: 'bg-slate-400' },
+  { key: 'expired_date', label: 'Date Window', dot: 'bg-amber-500' },
+  { key: 'role_mismatch', label: 'Role Mismatch', dot: 'bg-rose-400' },
+  { key: 'trimmed_overflow', label: 'Overflow Trimmed', dot: 'bg-[#362882]' },
+  { key: 'other_gate', label: 'Other Rules', dot: 'bg-slate-400' },
 ];
 
 function formatDuration(seconds) {
@@ -43,11 +44,11 @@ function formatDuration(seconds) {
 
 function getStageTextClass(stage) {
   const key = String(stage || '').toUpperCase();
-  if (key === 'COMPLETED' || key === 'DECISION') return 'text-[#24195D] bg-[#E7E6ED]';
-  if (key === 'ERROR' || key === 'FAILED') return 'text-rose-700 bg-rose-50';
-  if (key === 'VALIDATION' || key === 'MATCHING') return 'text-blue-700 bg-blue-50';
-  if (key === 'DISCOVERY') return 'text-amber-700 bg-amber-50';
-  return 'text-slate-600 bg-slate-100';
+  if (key === 'COMPLETED' || key === 'DECISION') return 'text-[#24195D] bg-[#E7E6ED] border-[#C4C7D8]';
+  if (key === 'ERROR' || key === 'FAILED') return 'text-rose-700 bg-rose-50 border-rose-200';
+  if (key === 'VALIDATION' || key === 'MATCHING') return 'text-[#1F1952] bg-[#F2F3F7] border-[#D6D5E3]';
+  if (key === 'DISCOVERY') return 'text-amber-800 bg-amber-50/70 border-amber-200/70';
+  return 'text-slate-600 bg-slate-100 border-slate-200';
 }
 
 function computePipelineState(isRunning, activeRun, agentLogs) {
@@ -170,6 +171,8 @@ function deriveFunnelTelemetry(agentLogs, activeRun, jobsCount) {
     matchPayload.strong ??
     null;
 
+  const topPick = decPayload.top_pick || null;
+
   const completedCalls = livePayload.completed_calls ?? (validationEvent ? planPayload?.max_api_calls ?? 0 : 0);
   const totalCalls = livePayload.total_calls ?? planPayload?.max_api_calls ?? 0;
 
@@ -183,6 +186,7 @@ function deriveFunnelTelemetry(agentLogs, activeRun, jobsCount) {
     passedPreDb: Number(passedPreDb || 0),
     finalMatched: Number(finalMatched || 0),
     strongMatches,
+    topPick,
     completedCalls: Number(completedCalls || 0),
     totalCalls: Number(totalCalls || 0),
     decisionEvent,
@@ -239,7 +243,6 @@ export default function AgentExecutionTab({
 
   const latestLog = agentLogs.length > 0 ? agentLogs[agentLogs.length - 1] : null;
   const runStatus = isRunning ? 'RUNNING' : String(activeRun?.status || 'IDLE').toUpperCase();
-
   const activeStageMeta = PIPELINE_STAGES[Math.min(Math.max(activeIndex, 0), PIPELINE_STAGES.length - 1)];
 
   const breakdownItems = BREAKDOWN_LABELS.map((item) => ({
@@ -259,19 +262,19 @@ export default function AgentExecutionTab({
 
   return (
     <div className="space-y-5 animate-fadeIn">
-      {/* 1. Animated Pipeline Hero & Workflow Visualizer */}
-      <div className="bg-white rounded-2xl border border-[#D6D5E3]/90 shadow-xs overflow-hidden">
-        {/* Top Control Header */}
-        <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100">
+      {/* 1. Animated Pipeline Hero Card */}
+      <div className="bg-white rounded-2xl border border-[#D6D5E3] shadow-xs overflow-hidden">
+        {/* Top Status Bar */}
+        <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100">
           <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-            <div className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-[#E7E6ED] text-[#24195D] shrink-0">
+            <div className="relative flex items-center justify-center w-10 h-10 rounded-xl bg-[#E7E6ED] text-[#24195D] shrink-0">
               {isRunning ? (
                 <>
                   <span className="absolute inset-0 rounded-xl bg-[#24195D]/20 animate-ping" />
                   <RefreshCw className="w-4 h-4 animate-spin relative z-10" />
                 </>
               ) : runStatus === 'COMPLETED' ? (
-                <Check className="w-4 h-4" />
+                <Check className="w-4 h-4 stroke-[2.5]" />
               ) : runStatus === 'FAILED' ? (
                 <AlertCircle className="w-4 h-4 text-rose-600" />
               ) : (
@@ -308,7 +311,7 @@ export default function AgentExecutionTab({
                   : runStatus === 'FAILED'
                   ? activeRun?.error_summary || 'Execution stopped due to an error.'
                   : runStatus === 'COMPLETED'
-                  ? `${funnel.finalMatched} qualified matches ready from ${funnel.totalFetched} raw openings scanned.`
+                  ? `${funnel.finalMatched} qualified matches selected from ${funnel.totalFetched} raw openings scanned.`
                   : 'Launch an agent cycle to scan real portals, filter mismatches, and rank your top matches.'}
               </p>
             </div>
@@ -350,7 +353,7 @@ export default function AgentExecutionTab({
               <button
                 type="button"
                 onClick={() => setActiveTab('jobs')}
-                className="px-3.5 py-2 bg-[#1F1952] hover:bg-[#181344] text-white font-semibold text-xs rounded-xl inline-flex items-center gap-1 transition-colors cursor-pointer"
+                className="px-3.5 py-2 bg-[#E7E6ED] hover:bg-[#DBD9E6] text-[#1F1952] font-semibold text-xs rounded-xl inline-flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <span>Jobs ({jobsCount})</span>
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -359,8 +362,8 @@ export default function AgentExecutionTab({
           </div>
         </div>
 
-        {/* Animated 5-Stage Interactive Stepper */}
-        <div className="px-5 py-4 space-y-4">
+        {/* 5-Stage Connected Flow Stepper */}
+        <div className="px-5 py-4 space-y-3.5">
           <div className="grid grid-cols-5 gap-1.5 sm:gap-2 items-center">
             {PIPELINE_STAGES.map((stage, idx) => {
               const IconComp = stage.Icon;
@@ -372,8 +375,7 @@ export default function AgentExecutionTab({
               const isActive = isRunning && activeIndex === idx;
 
               return (
-                <div key={stage.id} className="relative flex flex-col items-center text-center group">
-                  {/* Connector Beam to Next Node */}
+                <div key={stage.id} className="relative flex flex-col items-center text-center">
                   {idx < PIPELINE_STAGES.length - 1 && (
                     <div className="hidden sm:block absolute top-4 left-[58%] right-[-42%] h-0.5 bg-slate-200 overflow-hidden rounded-full z-0">
                       <div
@@ -387,7 +389,6 @@ export default function AgentExecutionTab({
                     </div>
                   )}
 
-                  {/* Stage Node */}
                   <div
                     className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 ${
                       isFailed
@@ -432,8 +433,7 @@ export default function AgentExecutionTab({
             })}
           </div>
 
-          {/* Shimmering Progress Track */}
-          <div className="relative w-full h-2 bg-[#F2F3F7] rounded-full overflow-hidden border border-[#D6D5E3]/60">
+          <div className="relative w-full h-1.5 bg-[#F2F3F7] rounded-full overflow-hidden">
             <div
               className={`relative h-full rounded-full transition-all duration-500 overflow-hidden ${
                 runStatus === 'FAILED' ? 'bg-rose-500' : 'bg-[#24195D]'
@@ -446,27 +446,31 @@ export default function AgentExecutionTab({
             </div>
           </div>
 
-          {/* Search Plan Pills (when PLAN_CREATED telemetry exists) */}
           {funnel.planPayload && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
-              <span className="font-semibold text-slate-500 mr-1">Plan:</span>
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
+              <span className="font-semibold text-slate-400 uppercase tracking-wider text-[10px] mr-1">
+                Active Rules
+              </span>
               {(funnel.planPayload.locations || []).map((loc) => (
-                <span key={loc} className="px-2 py-0.5 rounded-md bg-[#F2F3F7] border border-[#D6D5E3] text-slate-700 font-medium">
+                <span
+                  key={loc}
+                  className="px-2.5 py-0.5 rounded-full bg-[#F2F3F7] border border-[#D6D5E3] text-slate-700 font-medium"
+                >
                   {loc}
                 </span>
               ))}
               {(funnel.planPayload.experience_levels || []).length > 0 && (
-                <span className="px-2 py-0.5 rounded-md bg-[#E7E6ED] text-[#1F1952] font-medium capitalize">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#E7E6ED] text-[#1F1952] font-semibold capitalize">
                   {funnel.planPayload.experience_levels.join(', ')}
                 </span>
               )}
               {funnel.planPayload.posted_within_days && (
-                <span className="px-2 py-0.5 rounded-md bg-[#F2F3F7] border border-[#D6D5E3] text-slate-600">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#F2F3F7] border border-[#D6D5E3] text-slate-600">
                   ≤ {funnel.planPayload.posted_within_days}d fresh
                 </span>
               )}
               {funnel.planPayload.min_match_score !== undefined && (
-                <span className="px-2 py-0.5 rounded-md bg-[#F2F3F7] border border-[#D6D5E3] text-slate-600">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#F2F3F7] border border-[#D6D5E3] text-slate-600">
                   Score ≥ {funnel.planPayload.min_match_score}%
                 </span>
               )}
@@ -475,117 +479,135 @@ export default function AgentExecutionTab({
         </div>
       </div>
 
-      {/* 2. Live Data Discovery & Filtering Funnel */}
-      <div className="bg-white rounded-2xl border border-[#D6D5E3]/90 shadow-xs p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#24195D] flex items-center gap-1.5">
-              <Database className="w-3.5 h-3.5" />
-              <span>Live Data Filtering Funnel</span>
-            </h4>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              Shows every raw job fetched from live portals and how rules filter them down to your top matches.
-            </p>
+      {/* 2. Polished Live Data Filtering Funnel (70-20-10 Imperial Indigo Hierarchy) */}
+      <div className="bg-white rounded-2xl border border-[#D6D5E3] shadow-xs p-5 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-[#F2F3F7] border border-[#D6D5E3] flex items-center justify-center text-[#24195D] shrink-0">
+              <Database className="w-4 h-4" />
+            </div>
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#1F1952]">
+                Live Data Filtering Funnel
+              </h4>
+              <p className="text-[11px] text-slate-500">
+                Unfiltered API listings collected vs. rules applied step-by-step down to your top ranked jobs.
+              </p>
+            </div>
           </div>
+
           {sourceEntries.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               {sourceEntries.map(([src, count]) => (
                 <span
                   key={src}
-                  className="px-2 py-0.5 rounded-lg bg-[#F2F3F7] border border-[#D6D5E3] text-[11px] font-semibold text-slate-700"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F2F3F7] border border-[#D6D5E3] text-[11px] font-semibold text-slate-700"
                 >
-                  {src}: {count}
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#24195D]" />
+                  <span>{`${src}: ${count}`}</span>
                 </span>
               ))}
             </div>
           )}
         </div>
 
-        {/* 3-Step Visual Funnel Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
-          {/* Funnel Step 1: Total Raw Fetched */}
-          <div className="relative rounded-xl border border-[#D6D5E3] bg-[#F2F3F7]/70 p-4 flex flex-col justify-between transition-all">
+        {/* 3 Clean Funnel Columns (Light -> Soft Neutral -> Accent) */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-stretch">
+          {/* Column 1: Raw API Intake */}
+          <div className="md:col-span-3 rounded-xl border border-[#D6D5E3] bg-[#F2F3F7] p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                1. Total Raw Fetched
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                01 · Raw API Scan
               </span>
-              {isRunning && activeIndex <= 1 && (
+              {isRunning && activeIndex <= 1 ? (
                 <span className="w-2 h-2 rounded-full bg-[#24195D] animate-ping" />
+              ) : (
+                <Layers className="w-3.5 h-3.5 text-slate-400" />
               )}
             </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <strong className="text-2xl font-extrabold text-slate-900 tabular-nums">
-                {funnel.totalFetched}
-              </strong>
-              <span className="text-xs text-slate-500">live listings</span>
+            <div className="my-3">
+              <div className="flex items-baseline gap-2">
+                <strong className="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums">
+                  {funnel.totalFetched}
+                </strong>
+                <span className="text-xs font-medium text-slate-500">raw jobs</span>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">
+                Total received from job APIs before any filtering.
+              </p>
             </div>
-            <p className="text-[11px] text-slate-500 mt-2">
-              Collected across configured job feeds & search queries.
-            </p>
-            <ArrowRight className="hidden md:block w-4 h-4 text-[#24195D]/50 absolute -right-2.5 top-1/2 -translate-y-1/2 bg-white rounded-full z-10" />
+            <div className="w-full h-1 rounded-full bg-[#D6D5E3] overflow-hidden">
+              <div className="h-full w-full bg-slate-400/70 rounded-full" />
+            </div>
           </div>
 
-          {/* Funnel Step 2: Filtered Out by Rules */}
-          <div className="relative rounded-xl border border-[#D6D5E3] bg-white p-4 flex flex-col justify-between">
+          {/* Column 2: Rule & Dedup Filter */}
+          <div className="md:col-span-5 rounded-xl border border-[#D6D5E3] bg-white p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                2. Filtered Out by Rules
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                02 · Filtered by Rules
               </span>
               <Filter className="w-3.5 h-3.5 text-slate-400" />
             </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <strong className="text-2xl font-extrabold text-slate-800 tabular-nums">
+            <div className="mt-2.5 flex items-baseline gap-2">
+              <strong className="text-3xl font-extrabold tracking-tight text-slate-800 tabular-nums">
                 {funnel.rejectedCount !== undefined ? funnel.rejectedCount : 0}
               </strong>
               <span className="text-xs text-slate-500">
-                mismatches{funnel.duplicatesSkipped > 0 ? ` + ${funnel.duplicatesSkipped} dupes` : ''}
+                rule mismatches{funnel.duplicatesSkipped > 0 ? ` · ${funnel.duplicatesSkipped} dupes skipped` : ''}
               </span>
             </div>
             {breakdownItems.length > 0 ? (
-              <div className="flex flex-wrap gap-1 mt-2.5">
+              <div className="flex flex-wrap gap-1.5 mt-3">
                 {breakdownItems.map((b) => (
                   <span
                     key={b.key}
-                    className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${b.tone}`}
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-[#F2F3F7] border border-[#D6D5E3] text-[10px] font-semibold text-slate-700"
                   >
-                    {b.label}: {b.count}
+                    <span className={`w-1.5 h-1.5 rounded-full ${b.dot}`} />
+                    <span>{`${b.label}: ${b.count}`}</span>
                   </span>
                 ))}
               </div>
             ) : (
-              <p className="text-[11px] text-slate-400 mt-2">
-                Location, Work Mode, Experience, Freshness & Score checks.
+              <p className="text-[11px] text-slate-400 mt-3">
+                Location, Work Mode, Experience, Date Window & Min Score gates.
               </p>
             )}
-            <ArrowRight className="hidden md:block w-4 h-4 text-[#24195D]/50 absolute -right-2.5 top-1/2 -translate-y-1/2 bg-white rounded-full z-10" />
           </div>
 
-          {/* Funnel Step 3: Top Ranked Matches Selected */}
-          <div className="rounded-xl border border-[#C4C7D8] bg-[#E7E6ED]/60 p-4 flex flex-col justify-between">
+          {/* Column 3: Final Selected Matches (10% Accent Spotlight) */}
+          <div className="md:col-span-4 rounded-xl bg-[#24195D] text-white p-4 flex flex-col justify-between shadow-sm shadow-[#24195D]/15">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wide text-[#24195D]">
-                3. Top Matches Kept
+              <span className="text-[10px] font-bold uppercase tracking-wider text-white/75">
+                03 · Top Matches Kept
               </span>
-              <Sparkles className="w-3.5 h-3.5 text-[#24195D]" />
+              <TrendingUp className="w-4 h-4 text-white/80" />
             </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <strong className="text-2xl font-extrabold text-[#1F1952] tabular-nums">
-                {funnel.finalMatched}
-              </strong>
-              <span className="text-xs text-[#24195D]/80 font-medium">
-                unique jobs{funnel.strongMatches !== null ? ` (${funnel.strongMatches} strong ≥80%)` : ''}
-              </span>
+            <div className="my-3">
+              <div className="flex items-baseline gap-2">
+                <strong className="text-3xl font-extrabold tracking-tight text-white tabular-nums">
+                  {funnel.finalMatched}
+                </strong>
+                <span className="text-xs font-medium text-white/80">
+                  unique jobs{funnel.strongMatches !== null ? ` (${funnel.strongMatches} ≥80%)` : ''}
+                </span>
+              </div>
+              <p className="text-[11px] text-white/75 mt-1">
+                Highest CV match first, zero duplicates across runs.
+              </p>
             </div>
-            <p className="text-[11px] text-[#1F1952]/75 mt-2">
-              Ranked highest-to-lowest CV match & deduplicated across runs.
-            </p>
+            <div className="flex items-center justify-between text-[10px] font-semibold text-white/80 pt-1 border-t border-white/15">
+              <span>Pass Rate</span>
+              <span className="font-mono">{keptPct}%</span>
+            </div>
           </div>
         </div>
 
-        {/* Visual Conversion Ratio Bar */}
+        {/* Calm 70-20-10 Conversion Proportion Bar */}
         {funnel.totalFetched > 0 && (
-          <div className="space-y-1.5 pt-1">
-            <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden flex">
+          <div className="space-y-1.5">
+            <div className="w-full h-2 rounded-full bg-[#F2F3F7] overflow-hidden flex border border-[#D6D5E3]/60">
               {keptPct > 0 && (
                 <div
                   className="bg-[#24195D] transition-all duration-500"
@@ -595,14 +617,14 @@ export default function AgentExecutionTab({
               )}
               {dupePct > 0 && (
                 <div
-                  className="bg-slate-400 transition-all duration-500"
+                  className="bg-[#9E9BB8] transition-all duration-500"
                   style={{ width: `${dupePct}%` }}
                   title={`Duplicates skipped: ${funnel.duplicatesSkipped}`}
                 />
               )}
               {filteredPct > 0 && (
                 <div
-                  className="bg-amber-300/80 transition-all duration-500"
+                  className="bg-[#D6D5E3] transition-all duration-500"
                   style={{ width: `${filteredPct}%` }}
                   title={`Rule filtered: ${funnel.rejectedCount ?? 0}`}
                 />
@@ -614,12 +636,12 @@ export default function AgentExecutionTab({
                 Kept ({keptPct}%)
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-amber-300" />
+                <span className="w-2 h-2 rounded-full bg-[#D6D5E3]" />
                 Filtered by Rules ({filteredPct}%)
               </span>
               {funnel.duplicatesSkipped > 0 && (
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-slate-400" />
+                  <span className="w-2 h-2 rounded-full bg-[#9E9BB8]" />
                   Duplicates Removed ({dupePct}%)
                 </span>
               )}
@@ -627,51 +649,68 @@ export default function AgentExecutionTab({
           </div>
         )}
 
-        {/* Decision Summary Banner */}
+        {/* Decision Summary Card */}
         {funnel.decisionEvent && (
-          <div className="px-3.5 py-2.5 rounded-xl bg-[#E7E6ED]/75 border border-[#C4C7D8] text-xs text-[#1F1952] font-medium animate-slideUpFade">
-            {funnel.decisionEvent.message}
+          <div className="rounded-xl bg-[#F2F3F7] border border-[#D6D5E3] border-l-4 border-l-[#24195D] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 animate-slideUpFade">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <Sparkles className="w-4 h-4 text-[#24195D] shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-[#24195D]">
+                  Decision Summary
+                </span>
+                <p className="text-xs text-[#1F1952] font-medium leading-relaxed mt-0.5 break-words">
+                  {funnel.decisionEvent.message}
+                </p>
+              </div>
+            </div>
+            {funnel.topPick?.score && (
+              <span className="px-2.5 py-1 rounded-lg bg-[#E7E6ED] border border-[#C4C7D8] text-[11px] font-bold text-[#1F1952] shrink-0 self-start sm:self-center">
+                Top Fit {funnel.topPick.score}%
+              </span>
+            )}
           </div>
         )}
       </div>
 
-      {/* 3. Live Execution Stream & Recent Runs */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-8 bg-white rounded-2xl border border-[#D6D5E3]/90 shadow-xs overflow-hidden">
-          <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+      {/* 3. Live Execution Feed & Recent Runs */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="lg:col-span-8 bg-white rounded-2xl border border-[#D6D5E3] shadow-xs overflow-hidden flex flex-col">
+          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-slate-800">Live Execution Feed</span>
-              <span className="text-[11px] font-mono text-slate-400">({agentLogs.length})</span>
+              <span className="px-1.5 py-0.5 rounded-md bg-[#F2F3F7] text-[10px] font-mono font-semibold text-slate-500">
+                {agentLogs.length}
+              </span>
             </div>
             <button
               type="button"
               onClick={() => fetchRunsAndLogs()}
-              className="text-[11px] font-medium text-slate-500 hover:text-slate-800 inline-flex items-center gap-1 cursor-pointer"
+              className="text-[11px] font-semibold text-slate-500 hover:text-[#24195D] inline-flex items-center gap-1 cursor-pointer transition-colors"
             >
               <RefreshCw className={`w-3 h-3 ${isRunning ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
             </button>
           </div>
 
-          <div ref={logContainerRef} className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+          <div ref={logContainerRef} className="divide-y divide-slate-100 h-80 overflow-y-auto">
             {isRunning && agentLogs.length === 0 ? (
-              <div className="p-8 text-center space-y-2">
-                <RefreshCw className="w-5 h-5 text-[#24195D] animate-spin mx-auto" />
+              <div className="h-full flex flex-col items-center justify-center p-8 text-center space-y-2">
+                <RefreshCw className="w-5 h-5 text-[#24195D] animate-spin" />
                 <p className="text-xs text-slate-600">Connecting to live job feeds & building search plan...</p>
               </div>
             ) : agentLogs.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-400">
+              <div className="h-full flex items-center justify-center p-8 text-center text-xs text-slate-400">
                 No logs recorded yet. Click &quot;Run Agent&quot; to begin.
               </div>
             ) : (
               agentLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="px-5 py-2.5 text-xs flex items-start justify-between gap-3 hover:bg-[#F2F3F7]/70 animate-fadeIn"
+                  className="px-5 py-2.5 text-xs flex items-start justify-between gap-3 hover:bg-[#F2F3F7]/70 transition-colors animate-fadeIn"
                 >
                   <div className="flex items-start gap-2.5 min-w-0">
                     <span
-                      className={`px-1.5 py-0.5 rounded font-mono font-semibold uppercase text-[10px] shrink-0 ${getStageTextClass(
+                      className={`px-2 py-0.5 rounded-md border font-mono font-semibold uppercase text-[10px] shrink-0 ${getStageTextClass(
                         log.stage
                       )}`}
                     >
@@ -679,7 +718,7 @@ export default function AgentExecutionTab({
                     </span>
                     <span className="text-slate-700 leading-relaxed break-words">{log.message}</span>
                   </div>
-                  <span className="text-[11px] font-mono text-slate-400 whitespace-nowrap shrink-0">
+                  <span className="text-[10px] font-mono text-slate-400 whitespace-nowrap shrink-0 pt-0.5">
                     {log.timestamp ? new Date(log.timestamp).toLocaleTimeString() : ''}
                   </span>
                 </div>
@@ -688,17 +727,21 @@ export default function AgentExecutionTab({
           </div>
         </div>
 
-        <div className="lg:col-span-4 bg-white rounded-2xl border border-[#D6D5E3]/90 shadow-xs overflow-hidden">
-          <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-[#D6D5E3] shadow-xs overflow-hidden flex flex-col">
+          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
             <span className="text-xs font-bold text-slate-800">Recent Runs</span>
-            <span className="text-[11px] text-slate-400">{runHistory.length}</span>
+            <span className="px-1.5 py-0.5 rounded-md bg-[#F2F3F7] text-[10px] font-mono font-semibold text-slate-500">
+              {runHistory.length}
+            </span>
           </div>
 
-          <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+          <div className="divide-y divide-slate-100 h-80 overflow-y-auto">
             {runHistory.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-400">No history yet.</div>
+              <div className="h-full flex items-center justify-center p-6 text-center text-xs text-slate-400">
+                No history yet.
+              </div>
             ) : (
-              runHistory.slice(0, 6).map((run) => {
+              runHistory.slice(0, 8).map((run) => {
                 const isSelected = activeRun?.id === run.id;
                 const statusUpper = String(run.status || '').toUpperCase();
                 return (
@@ -707,11 +750,13 @@ export default function AgentExecutionTab({
                     type="button"
                     disabled={isRunning}
                     onClick={() => selectAgentRun && selectAgentRun(run)}
-                    className={`w-full text-left px-4 py-3 flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed ${
-                      isSelected ? 'bg-[#E7E6ED]/60' : 'hover:bg-[#F2F3F7]'
+                    className={`w-full text-left px-4 py-3 flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed border-l-2 ${
+                      isSelected
+                        ? 'bg-[#E7E6ED]/60 border-l-[#24195D]'
+                        : 'border-l-transparent hover:bg-[#F2F3F7]'
                     }`}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <span
                         className={`w-2 h-2 rounded-full shrink-0 ${
                           statusUpper === 'COMPLETED'
@@ -722,15 +767,15 @@ export default function AgentExecutionTab({
                         }`}
                       />
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-slate-800">
+                        <div className="text-xs font-bold text-slate-800">
                           {run.jobs_matched ?? 0} matched
                         </div>
-                        <div className="text-[10px] text-slate-400 truncate">
+                        <div className="text-[10px] text-slate-400 truncate mt-0.5">
                           {run.started_at ? new Date(run.started_at).toLocaleString() : ''}
                         </div>
                       </div>
                     </div>
-                    <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                    <span className="px-2 py-0.5 rounded-md bg-[#F2F3F7] text-[10px] font-mono font-semibold text-slate-600 shrink-0">
                       +{run.jobs_discovered ?? 0}
                     </span>
                   </button>

@@ -380,3 +380,65 @@ async def test_wave_discovery_early_stops_and_caps_at_limit(db_session, test_use
     assert rejected_count == 2  # 2 overflow trimmed before DB write
     assert len(touched_ids) == 3
     mock_w2.fetch_jobs.assert_not_called()  # Wave 2 skipped via early-stop!
+
+
+@pytest.mark.asyncio
+async def test_adapter_raw_count_and_stale_title_date_filter(db_session, test_user):
+    from datetime import datetime, timezone
+    from unittest.mock import AsyncMock, MagicMock, patch
+    from backend.app.models.job import JobSource
+    from backend.app.models.user_profile import JobPreference
+    from backend.app.adapters.sources.base import JobPayload
+    from backend.app.services.job_service import discover_and_ingest_concurrent
+
+    test_user.skills = ["Python", "Django", "FastAPI"]
+    test_user.experience = []
+    pref = JobPreference(
+        user_profile_id=test_user.id,
+        target_roles=["Python Developer"],
+        target_countries=["India"],
+        work_modes=["remote", "onsite"],
+        experience_levels=["fresher", "junior"],
+        min_match_score=65,
+        posted_within_days=7,
+    )
+    src = JobSource(name="Remotive", code="remotive", adapter_class="RemotiveAdapter", is_enabled=True)
+    db_session.add_all([pref, src])
+    db_session.commit()
+
+    stale_title_job = JobPayload(
+        external_id="stale-1",
+        title="CT CSG Technosol Pvt Ltd 3 months ago Full Stack Python Developer",
+        company_name="Sptix AI LLP",
+        description="Python Django FastAPI fresher role",
+        location="Uttar Pradesh, India",
+        is_remote=False,
+        skills_required=["Python", "Django", "FastAPI"],
+        application_url="https://careers.sptix.in/jobs/1",
+        canonical_url="https://careers.sptix.in/jobs/1",
+        posted_at=datetime.now(timezone.utc),
+    )
+    mock_adapter = MagicMock()
+    mock_adapter.last_raw_count = 20
+    mock_adapter.last_filter_breakdown = {"role_mismatch": 12, "location_or_work_mode": 7}
+    mock_adapter.fetch_jobs = AsyncMock(return_value=[stale_title_job])
+
+    breakdown = {}
+    with patch("backend.app.services.job_service.get_source_adapter", return_value=mock_adapter):
+        total_fetched, new_count, rejected_count, touched_ids = await discover_and_ingest_concurrent(
+            db=db_session,
+            sources=[src],
+            search_terms=["Python Developer"],
+            locations=["India"],
+            user=test_user,
+            pref=pref,
+            rejection_breakdown=breakdown,
+        )
+
+    assert total_fetched == 20
+    assert new_count == 0
+    assert len(touched_ids) == 0
+    assert rejected_count == 20
+    assert breakdown.get("role_mismatch") == 12
+    assert breakdown.get("location_or_work_mode") == 7
+    assert breakdown.get("expired_date") == 1

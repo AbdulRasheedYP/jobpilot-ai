@@ -60,6 +60,9 @@ class AdzunaAdapter(JobSourceAdapter):
             params["max_days_old"] = posted_within_days
 
         jobs: List[JobPayload] = []
+        self.last_raw_count = 0
+        self.last_filter_breakdown = {}
+        dropped_invalid = 0
 
         try:
             async with httpx.AsyncClient(timeout=25.0) as client:
@@ -72,6 +75,7 @@ class AdzunaAdapter(JobSourceAdapter):
 
                 data = response.json()
                 results = data.get("results", [])
+                self.last_raw_count = len(results)
 
                 for item in results:
                     external_id = str(item.get("id", ""))
@@ -81,6 +85,7 @@ class AdzunaAdapter(JobSourceAdapter):
                     description = item.get("description", "")
                     redirect_url = item.get("redirect_url", "")
                     if not title or not is_valid_external_job_url(redirect_url):
+                        dropped_invalid += 1
                         continue
                     
                     loc_info = item.get("location", {})
@@ -114,4 +119,6 @@ class AdzunaAdapter(JobSourceAdapter):
         except Exception as e:
             logger.error(f"Error fetching jobs from Adzuna: {e}")
 
+        if dropped_invalid > 0:
+            self.last_filter_breakdown["other_gate"] = dropped_invalid
         return jobs

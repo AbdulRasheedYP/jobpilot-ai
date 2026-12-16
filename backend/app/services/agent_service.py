@@ -107,11 +107,11 @@ def build_targeted_api_queries(
             seen.add(key)
             queries.append(norm)
 
-    # 1. Always search core clean role names across user's selected roles first (high recall on Indian portals)
-    for role in clean_roles[:3]:
+    # 1. Always search core clean role names across user's primary roles first
+    for role in clean_roles[:2]:
         _add_query(role)
 
-    # 2. Enrich top roles with verified concise CV skill first (high recall), then optional entry prefix
+    # 2. For entry-level candidates (Fresher/Junior), place an explicit entry query inside top 3 slots
     entry_prefix = "Fresher" if levels == {"fresher"} else "Junior"
 
     for role in clean_roles[:2]:
@@ -120,12 +120,17 @@ def build_targeted_api_queries(
         has_seniority = bool(role_tokens & SENIORITY_WORDS)
 
         follow_skill = next((s for s in clean_skills if s.lower() not in role_lower), None)
-        if follow_skill:
-            _add_query(f"{role} {follow_skill}")
-            if entry_only and not has_seniority:
+        if entry_only and not has_seniority:
+            if follow_skill:
                 _add_query(f"{entry_prefix} {role} {follow_skill}")
-        elif entry_only and not has_seniority:
-            _add_query(f"{entry_prefix} {role}")
+                _add_query(f"{role} {follow_skill}")
+            else:
+                _add_query(f"{entry_prefix} {role}")
+        elif follow_skill:
+            _add_query(f"{role} {follow_skill}")
+
+    for role in clean_roles[2:3]:
+        _add_query(role)
 
     return queries[:max_queries]
 

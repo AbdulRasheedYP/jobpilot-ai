@@ -38,6 +38,11 @@ class ArbeitnowAdapter(JobSourceAdapter):
         experience_levels: Optional[List[str]] = None,
     ) -> List[JobPayload]:
         jobs: List[JobPayload] = []
+        self.last_raw_count = 0
+        self.last_filter_breakdown = {}
+        dropped_url = 0
+        dropped_role = 0
+        dropped_loc = 0
         seen_ids = set()
         pages_to_fetch = [1, 2] if page == 1 else [page]
 
@@ -53,6 +58,7 @@ class ArbeitnowAdapter(JobSourceAdapter):
 
                     data = response.json()
                     raw_items = data.get("data", [])
+                    self.last_raw_count += len(raw_items)
 
                     for item in raw_items:
                         title = item.get("title", "")
@@ -61,23 +67,28 @@ class ArbeitnowAdapter(JobSourceAdapter):
                         clean_desc = strip_html(description_html)
                         job_url = item.get("url", "")
                         if not title or not is_valid_external_job_url(job_url):
+                            dropped_url += 1
                             continue
 
                         ext_id = item.get("slug") or str(hash(job_url))
                         if ext_id in seen_ids:
+                            self.last_raw_count = max(0, self.last_raw_count - 1)
                             continue
                         seen_ids.add(ext_id)
 
                         is_remote = bool(item.get("remote", False))
                         if remote_only and not is_remote:
+                            dropped_loc += 1
                             continue
                         job_location = item.get("location", "Remote" if is_remote else "Unknown")
 
                         content_to_match = f"{title} {' '.join(tags)} {clean_desc[:1000]}".lower()
                         if search_term and not matches_search_query(content_to_match, search_term):
+                            dropped_role += 1
                             continue
 
                         if not location_matches_remote_pool(location, job_location, is_remote=is_remote):
+                            dropped_loc += 1
                             continue
 
                         posted_at = parse_posted_at(item.get("created_at"))
@@ -103,4 +114,10 @@ class ArbeitnowAdapter(JobSourceAdapter):
         except Exception as e:
             logger.error(f"Error fetching jobs from Arbeitnow: {e}")
 
+        if dropped_role > 0:
+            self.last_filter_breakdown["role_mismatch"] = dropped_role
+        if dropped_loc > 0:
+            self.last_filter_breakdown["location_or_work_mode"] = dropped_loc
+        if dropped_url > 0:
+            self.last_filter_breakdown["other_gate"] = dropped_url
         return jobs

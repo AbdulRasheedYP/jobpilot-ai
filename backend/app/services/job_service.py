@@ -387,7 +387,7 @@ async def discover_and_ingest_concurrent(
     async def _bounded_fetch(src: JobSource, term: str, loc: Optional[str]):
         adapter = get_source_adapter(src.code, config=src.config)
         async with semaphore:
-            return await asyncio.wait_for(
+            items = await asyncio.wait_for(
                 adapter.fetch_jobs(
                     search_term=term,
                     location=loc,
@@ -397,6 +397,11 @@ async def discover_and_ingest_concurrent(
                 ),
                 timeout=per_call_timeout,
             )
+        raw_attr = getattr(adapter, "last_raw_count", None)
+        raw_count = raw_attr if type(raw_attr) is int and raw_attr >= len(items or []) else len(items or [])
+        bd_attr = getattr(adapter, "last_filter_breakdown", None)
+        adapter_bd = dict(bd_attr) if isinstance(bd_attr, dict) else {}
+        return items, raw_count, adapter_bd
 
     if planned_waves is None:
         flat_wave: List[Tuple[JobSource, str, Optional[str]]] = []
@@ -434,8 +439,8 @@ async def discover_and_ingest_concurrent(
     completed_calls = 0
 
     async def _tagged_fetch(src: JobSource, term: str, loc: Optional[str]):
-        res = await _bounded_fetch(src, term, loc)
-        return src, term, loc, res
+        res, raw_count, adapter_bd = await _bounded_fetch(src, term, loc)
+        return src, term, loc, res, raw_count, adapter_bd
 
     for wave_idx, wave in enumerate(waves, start=1):
         if should_stop is not None and should_stop():
@@ -455,7 +460,7 @@ async def discover_and_ingest_concurrent(
                 break
 
             try:
-                src, term, loc, res = await fut
+                src, term, loc, res, raw_count, adapter_bd = await fut
             except Exception as exc:
                 completed_calls += 1
                 log.warning(f"Concurrent fetch failed/timed out in wave {wave_idx}: {exc}")
@@ -463,9 +468,23 @@ async def discover_and_ingest_concurrent(
 
             completed_calls += 1
             batch_count = len(res) if res else 0
+            api_raw_total = max(batch_count, raw_count)
+            adapter_dropped = max(0, api_raw_total - batch_count)
+            if api_raw_total > 0:
+                wave_fetched += api_raw_total
+                total_fetched += api_raw_total
+            if adapter_dropped > 0:
+                rejected_count += adapter_dropped
+                accounted = 0
+                for k, v in adapter_bd.items():
+                    if isinstance(v, int) and v > 0:
+                        stats[k] = stats.get(k, 0) + v
+                        accounted += v
+                leftover = max(0, adapter_dropped - accounted)
+                if leftover > 0:
+                    stats["other_gate"] = stats.get("other_gate", 0) + leftover
+
             if res:
-                wave_fetched += batch_count
-                total_fetched += batch_count
                 for payload in res:
                     canon_url = payload.canonical_url or normalize_url(payload.application_url)
                     if canon_url in seen_canon:
@@ -512,7 +531,7 @@ async def discover_and_ingest_concurrent(
                         "source": src.code,
                         "query": term,
                         "location": loc,
-                        "batch_fetched": batch_count,
+                        "batch_fetched": api_raw_total,
                         "total_fetched": total_fetched,
                         "duplicates_skipped": stats.get("duplicate_or_seen", 0),
                         "rejected_in_memory": rejected_count,
