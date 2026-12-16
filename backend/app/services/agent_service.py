@@ -286,7 +286,7 @@ async def _run_discovery_stage(
     clean_locations: List[str],
     allowed_modes: List[str],
     cycle_limit: int,
-) -> List[uuid.UUID]:
+) -> Tuple[List[uuid.UUID], Dict[str, int]]:
     """Stage 1 & 2: Plan candidate-driven queries, fetch APIs concurrently, and pre-validate in memory."""
     all_sources = (
         db.query(JobSource)
@@ -402,7 +402,7 @@ async def _run_discovery_stage(
             "new_jobs": new_jobs,
         },
     )
-    return touched_job_ids
+    return touched_job_ids, rejection_breakdown
 
 
 def _run_matching_stage(
@@ -438,6 +438,94 @@ def _run_matching_stage(
         "MATCHING_COMPLETED",
         f"Evaluated {evaluated} active jobs: {eligible} passed all validation gates, {strong} strong matches (>=80%).",
         {"evaluated": evaluated, "eligible": eligible, "strong": strong},
+    )
+
+
+def _run_decision_stage(
+    db: Session,
+    run: AgentRun,
+    user: UserProfile,
+    pref: JobPreference,
+    priority_job_ids: List[uuid.UUID],
+    cycle_limit: int,
+    rejection_breakdown: Dict[str, int],
+) -> None:
+    """Stage 4 (Decision Making): Rank qualified picks, classify priority tiers, and surface data-driven advice."""
+    q = (
+        db.query(JobMatch, Job)
+        .join(Job, Job.id == JobMatch.job_id)
+        .filter(
+            JobMatch.user_profile_id == user.id,
+            JobMatch.eligibility_passed == True,
+        )
+    )
+    if priority_job_ids:
+        q = q.filter(JobMatch.job_id.in_(priority_job_ids))
+
+    ranked = q.order_by(JobMatch.overall_score.desc()).limit(cycle_limit).all()
+    selected_count = len(ranked)
+    priority_apply_count = sum(1 for m, _ in ranked if (m.overall_score or 0) >= 80.0)
+    top_pick = None
+    if ranked:
+        top_m, top_j = ranked[0]
+        top_pick = {
+            "title": top_j.title,
+            "company": top_j.company_name,
+            "score": round(float(top_m.overall_score or 0), 1),
+        }
+
+    # Build deterministic recommendation from real validation telemetry
+    recommendation = None
+    if selected_count < 3 and rejection_breakdown:
+        dominant_key, dominant_cnt = max(rejection_breakdown.items(), key=lambda kv: kv[1], default=(None, 0))
+        if dominant_cnt > 0:
+            if dominant_key == "below_min_score":
+                recommendation = (
+                    f"{dominant_cnt} valid jobs scored below your {pref.min_match_score}% minimum threshold. "
+                    "Lower Minimum CV Match Score to 65% in Search Rules to unlock them."
+                )
+            elif dominant_key == "experience_mismatch":
+                recommendation = (
+                    f"{dominant_cnt} roles required more years of experience than your current level filter. "
+                    "Enable Junior (0-2 yrs) in Search Rules if applicable."
+                )
+            elif dominant_key == "location_or_work_mode":
+                recommendation = (
+                    f"{dominant_cnt} roles were filtered out by your location or work-mode rules. "
+                    "Enable Remote or broaden Search Locations if open to relocation."
+                )
+            elif dominant_key == "expired_date":
+                recommendation = (
+                    f"{dominant_cnt} listings were older than your {pref.posted_within_days}-day freshness window. "
+                    "Widen Date Posted Window to 14 or 30 days for more results."
+                )
+            elif dominant_key == "duplicate_or_seen":
+                recommendation = (
+                    f"Skipped {dominant_cnt} duplicates you already matched in earlier runs."
+                )
+
+    if selected_count > 0:
+        msg = (
+            f"Decision: Selected Top {selected_count} unique matches ({priority_apply_count} high-priority >=80%). "
+            f"Best fit: {top_pick['title']} @ {top_pick['company']} ({top_pick['score']}%)."
+        )
+        if recommendation:
+            msg = f"{msg} Tip: {recommendation}"
+    else:
+        msg = recommendation or "Decision: 0 listings passed all strict validation gates for the current rules."
+
+    log_event(
+        db,
+        run.id,
+        "DECISION",
+        "DECISION_MADE",
+        msg,
+        {
+            "selected_count": selected_count,
+            "priority_apply_count": priority_apply_count,
+            "top_pick": top_pick,
+            "recommendation": recommendation,
+        },
     )
 
 
@@ -541,13 +629,14 @@ async def execute_agent_cycle(
     plan_job_limit = get_plan_limits(user)["jobs_per_run_limit"]
     cycle_limit = min(int(limit), plan_job_limit) if limit else plan_job_limit
     priority_job_ids: List[uuid.UUID] = []
+    rejection_breakdown: Dict[str, int] = {}
     discovery_executed = False
     try:
         if run_type in ["DISCOVERY", "FULL_CYCLE"]:
             if _is_run_stopped(db, run):
                 return run
             discovery_executed = True
-            priority_job_ids = await _run_discovery_stage(
+            priority_job_ids, rejection_breakdown = await _run_discovery_stage(
                 db, run, user, pref, clean_roles, clean_locations, allowed_modes, cycle_limit
             )
 
@@ -561,6 +650,19 @@ async def execute_agent_cycle(
                 cycle_limit,
                 priority_job_ids=priority_job_ids,
                 strict_priority_only=discovery_executed,
+            )
+
+        if run_type in ["MATCHING", "FULL_CYCLE"]:
+            if _is_run_stopped(db, run):
+                return run
+            _run_decision_stage(
+                db=db,
+                run=run,
+                user=user,
+                pref=pref,
+                priority_job_ids=priority_job_ids,
+                cycle_limit=cycle_limit,
+                rejection_breakdown=rejection_breakdown,
             )
 
         if run_type == "APPLY" or (run_type == "FULL_CYCLE" and pref.auto_apply_enabled):

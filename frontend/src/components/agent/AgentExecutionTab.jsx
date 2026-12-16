@@ -11,9 +11,9 @@ import { ExecutionSkeleton } from '../layout/Skeletons';
 
 const PIPELINE_STAGES = [
   { id: 'PLANNING', label: 'Plan' },
-  { id: 'DISCOVERY', label: 'Fetch' },
-  { id: 'VALIDATION', label: 'Filter' },
-  { id: 'MATCHING', label: 'Match' },
+  { id: 'DISCOVERY', label: 'Execute' },
+  { id: 'VALIDATION', label: 'Validate' },
+  { id: 'DECISION', label: 'Decide' },
   { id: 'COMPLETED', label: 'Ready' },
 ];
 
@@ -26,7 +26,7 @@ function formatDuration(seconds) {
 
 function getStageTextClass(stage) {
   const key = String(stage || '').toUpperCase();
-  if (key === 'COMPLETED') return 'text-[#24195D] bg-[#E7E6ED]';
+  if (key === 'COMPLETED' || key === 'DECISION') return 'text-[#24195D] bg-[#E7E6ED]';
   if (key === 'ERROR' || key === 'FAILED') return 'text-rose-700 bg-rose-50';
   if (key === 'VALIDATION' || key === 'MATCHING') return 'text-blue-700 bg-blue-50';
   if (key === 'DISCOVERY') return 'text-amber-700 bg-amber-50';
@@ -45,25 +45,25 @@ function computePipelineState(isRunning, activeRun, agentLogs) {
 
   if (!isRunning && runStatus === 'FAILED') {
     let failedAt = 0;
-    if (seenStages.has('MATCHING')) failedAt = 3;
-    else if (seenStages.has('VALIDATION')) failedAt = 2;
+    if (seenStages.has('DECISION')) failedAt = 3;
+    else if (seenStages.has('VALIDATION') || seenStages.has('MATCHING')) failedAt = 2;
     else if (seenStages.has('DISCOVERY')) failedAt = 1;
     return { activeIndex: failedAt, progressPct: 100, failedIndex: failedAt };
   }
 
   if (isRunning) {
     if (
-      seenEvents.has('MATCHING_COMPLETED') ||
+      seenEvents.has('DECISION_MADE') ||
       seenStages.has('PREPARATION') ||
       seenStages.has('AUTO_APPLY') ||
       seenStages.has('COMPLETED')
     ) {
       return { activeIndex: 4, progressPct: 92, failedIndex: -1 };
     }
-    if (seenStages.has('MATCHING') || seenEvents.has('PRE_DB_VALIDATION_COMPLETED')) {
-      return { activeIndex: 3, progressPct: 76, failedIndex: -1 };
+    if (seenStages.has('DECISION') || seenEvents.has('MATCHING_COMPLETED')) {
+      return { activeIndex: 3, progressPct: 78, failedIndex: -1 };
     }
-    if (seenStages.has('VALIDATION')) {
+    if (seenStages.has('VALIDATION') || seenStages.has('MATCHING')) {
       return { activeIndex: 2, progressPct: 58, failedIndex: -1 };
     }
     if (seenStages.has('DISCOVERY') || seenEvents.has('PLAN_CREATED') || seenStages.has('PLANNING')) {
@@ -110,8 +110,11 @@ export default function AgentExecutionTab({
     ? Math.max(0, (finishedMs - startedMs) / 1000)
     : 0;
 
-  const validationEvent = (agentLogs || []).find(
-    (ev) => String(ev.stage || '').toUpperCase() === 'VALIDATION' && ev.payload
+  const validationEvent =
+    (agentLogs || []).find((ev) => String(ev.event_type || '').toUpperCase() === 'PRE_DB_VALIDATION_COMPLETED') ||
+    (agentLogs || []).find((ev) => String(ev.stage || '').toUpperCase() === 'VALIDATION' && ev.payload);
+  const decisionEvent = (agentLogs || []).find(
+    (ev) => String(ev.stage || '').toUpperCase() === 'DECISION' || String(ev.event_type || '').toUpperCase() === 'DECISION_MADE'
   );
   const fetchedCount = validationEvent?.payload?.total_fetched;
   const rejectedCount = validationEvent?.payload?.rejected_in_memory;
@@ -290,6 +293,13 @@ export default function AgentExecutionTab({
             />
           </div>
         </div>
+
+        {/* Decision Summary Banner (when Decision stage completes) */}
+        {decisionEvent && (
+          <div className="mx-5 mb-3 px-3.5 py-2.5 rounded-xl bg-[#E7E6ED]/70 border border-[#C4C7D8] text-xs text-[#1F1952] font-medium">
+            {decisionEvent.message}
+          </div>
+        )}
 
         {/* Quiet Inline Telemetry Footer */}
         <div className="px-5 py-2.5 bg-[#F2F3F7]/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">

@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import Navbar from '../components/layout/Navbar';
 import DashboardTab from '../components/dashboard/DashboardTab';
 import ProfileTab from '../components/profile/ProfileTab';
+import AgentExecutionTab from '../components/agent/AgentExecutionTab';
 
 describe('Header Profile Menu, Dark Mode, Guided Onboarding & Minimal CV Rework', () => {
   it('renders user menu & dark mode toggle in top-right header with Account Security action', () => {
@@ -142,5 +143,61 @@ describe('Header Profile Menu, Dark Mode, Guided Onboarding & Minimal CV Rework'
     expect(handleActivateResume).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'res-1', file_name: 'Older_CV.pdf' })
     );
+  });
+
+  it('renders AgentExecutionTab with Plan-Execute-Validate-Decide-Ready stages, telemetry & decision summary', () => {
+    render(
+      <AgentExecutionTab
+        isRunning={false}
+        initialLoading={false}
+        activeRun={{
+          id: 'run-1',
+          status: 'COMPLETED',
+          started_at: '2026-12-16T10:00:00Z',
+          finished_at: '2026-12-16T10:00:08Z',
+          jobs_discovered: 3,
+          jobs_matched: 3,
+        }}
+        runHistory={[]}
+        agentLogs={[
+          {
+            id: 'e1',
+            stage: 'VALIDATION',
+            event_type: 'WAVE_PROGRESS',
+            message: 'Wave 1 fetched 10 listings...',
+            timestamp: '2026-12-16T10:00:03Z',
+            payload: { wave: 1 },
+          },
+          {
+            id: 'e2',
+            stage: 'VALIDATION',
+            event_type: 'PRE_DB_VALIDATION_COMPLETED',
+            message: 'Fetched 20 listings -> Validator filtered 17 mismatches',
+            timestamp: '2026-12-16T10:00:05Z',
+            payload: { total_fetched: 20, rejected_in_memory: 17 },
+          },
+          {
+            id: 'e3',
+            stage: 'DECISION',
+            event_type: 'DECISION_MADE',
+            message: 'Decision: Selected Top 3 unique matches (best fit: Python Dev @ Acme 92%).',
+            timestamp: '2026-12-16T10:00:07Z',
+            payload: { selected_count: 3 },
+          },
+        ]}
+        jobsCount={3}
+        hasEverRun={true}
+        handleTriggerAgent={vi.fn()}
+        setActiveTab={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Plan')).toBeInTheDocument();
+    expect(screen.getByText('Execute')).toBeInTheDocument();
+    expect(screen.getByText('Validate')).toBeInTheDocument();
+    expect(screen.getByText('Decide')).toBeInTheDocument();
+    expect(screen.getByText('20')).toBeInTheDocument();
+    expect(screen.getByText('17')).toBeInTheDocument();
+    expect(screen.getAllByText(/Selected Top 3 unique matches/i).length).toBeGreaterThanOrEqual(1);
   });
 });

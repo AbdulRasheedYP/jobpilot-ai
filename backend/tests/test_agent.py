@@ -45,7 +45,9 @@ async def test_agent_full_cycle_run(async_client: AsyncClient, auth_headers: dic
     run_data = run_resp.json()
     assert run_data["status"] == AgentRunStatus.COMPLETED.value
     stages = {e["stage"] for e in run_data["events"]}
-    assert {"PLANNING", "DISCOVERY", "VALIDATION", "MATCHING", "COMPLETED"}.issubset(stages)
+    assert {"PLANNING", "DISCOVERY", "VALIDATION", "MATCHING", "DECISION", "COMPLETED"}.issubset(stages)
+    decision_events = [e for e in run_data["events"] if e["stage"] == "DECISION"]
+    assert decision_events and decision_events[0]["event_type"] == "DECISION_MADE"
     run_id = run_data["id"]
 
     # 2. Retrieve run by id
