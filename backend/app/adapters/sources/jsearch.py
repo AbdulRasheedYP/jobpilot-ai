@@ -80,7 +80,7 @@ class JSearchAdapter(JobSourceAdapter):
         params: Dict[str, Any] = {
             "query": query_str,
             "page": str(page),
-            "num_pages": "1",
+            "num_pages": "2",
             "country": resolve_country_code(loc_clean, default="in"),
             "date_posted": _map_jsearch_date_posted(posted_within_days),
         }

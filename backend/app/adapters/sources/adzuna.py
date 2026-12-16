@@ -104,7 +104,7 @@ class AdzunaAdapter(JobSourceAdapter):
                         experience_level=None,
                         salary_min=int(salary_min) if salary_min else None,
                         salary_max=int(salary_max) if salary_max else None,
-                        currency="INR" if self.country.lower() == "in" else "USD",
+                        currency="INR" if country_code == "in" else "USD",
                         skills_required=[],
                         posted_at=posted_at,
                         raw_payload=item,

@@ -432,8 +432,9 @@ async def discover_and_ingest_concurrent(
     for wave_idx, wave in enumerate(waves, start=1):
         if should_stop is not None and should_stop():
             break  # Halted by user between waves
-        if len(scored_qualified) >= max_qualified_limit:
-            break  # Early stop: quota already reached with validated jobs
+        strong_so_far = sum(1 for sc, _, _ in scored_qualified if sc >= 80.0)
+        if strong_so_far >= max_qualified_limit or len(scored_qualified) >= max_qualified_limit * 2:
+            break  # Early stop only once strong (>=80%) quota is filled or 2x qualified pool is available
 
         tasks = [_bounded_fetch(src, term, loc) for src, term, loc in wave]
         results = await asyncio.gather(*tasks, return_exceptions=True)
