@@ -76,11 +76,11 @@ export default function ProfileTab({
       />
 
       {/* Minimal Header + Horizontal Section Tabs */}
-      <div className="bg-white rounded-2xl border border-[#D5E9E6] p-4 sm:p-5 shadow-xs space-y-4">
+      <div className="bg-white rounded-2xl border border-[#D6D5E3] p-4 sm:p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <UserCheck className="w-5 h-5 text-[#0F766E]" />
+              <UserCheck className="w-5 h-5 text-[#24195D]" />
               <span>1. CV &amp; Candidate Profile</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -89,12 +89,12 @@ export default function ProfileTab({
           </div>
 
           {uploadingResume ? (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-[#E8F5F3] text-[#0F766E] border border-[#B7DCD6]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-[#E7E6ED] text-[#24195D] border border-[#C4C7D8]">
               <RefreshCw className="w-3 h-3 animate-spin" />
               <span>Syncing CV...</span>
             </span>
           ) : selectedResume ? (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-[#E8F5F3] text-[#0F766E] border border-[#B7DCD6]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-[#E7E6ED] text-[#24195D] border border-[#C4C7D8]">
               <CheckCircle2 className="w-3 h-3" />
               <span className="truncate max-w-[200px] sm:max-w-xs">{selectedResume.file_name}</span>
             </span>
@@ -113,16 +113,16 @@ export default function ProfileTab({
                 onClick={() => setProfileSection(item.id)}
                 className={`shrink-0 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-[#0F766E] text-white shadow-2xs font-bold'
-                    : 'text-slate-600 hover:bg-[#F3F9F8] hover:text-[#134E4A]'
+                    ? 'bg-[#24195D] text-white shadow-2xs font-bold'
+                    : 'text-slate-600 hover:bg-[#F2F3F7] hover:text-[#1F1952]'
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-[#0F766E]'}`} />
+                <Icon className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-[#24195D]'}`} />
                 <span className="whitespace-nowrap">{item.label}</span>
                 {typeof item.count === 'number' && (
                   <span
                     className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                      isSelected ? 'bg-white/20 text-white' : 'bg-[#E8F5F3] text-[#0F766E]'
+                      isSelected ? 'bg-white/20 text-white' : 'bg-[#E7E6ED] text-[#24195D]'
                     }`}
                   >
                     {item.count}
@@ -192,7 +192,7 @@ export default function ProfileTab({
       </div>
 
       {/* Clean Save & Next Step Footer (Zero Yellow Friction) */}
-      <div className="bg-white rounded-2xl border border-[#D5E9E6] p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white rounded-2xl border border-[#D6D5E3] p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p className="text-xs text-slate-500">
           {selectedResume
             ? 'Your CV details are synced. Save edits anytime or proceed to Search & Rules.'
@@ -204,7 +204,7 @@ export default function ProfileTab({
             type="button"
             onClick={handleSaveProfile}
             disabled={savingProfile}
-            className="px-5 py-2.5 bg-[#0F766E] hover:bg-teal-800 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm shadow-teal-900/15 transition-all cursor-pointer disabled:opacity-60"
+            className="px-5 py-2.5 bg-[#24195D] hover:bg-[#1F1952] text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm shadow-[#24195D]/15 transition-all cursor-pointer disabled:opacity-60"
           >
             {savingProfile ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
             <span>{savingProfile ? 'Saving...' : 'Save Changes'}</span>
@@ -214,7 +214,7 @@ export default function ProfileTab({
             <button
               type="button"
               onClick={() => setActiveTab('agent')}
-              className="px-4 py-2.5 bg-[#134E4A] hover:bg-teal-900 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              className="px-4 py-2.5 bg-[#1F1952] hover:bg-[#181344] text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
               <span>Next: Search Setup</span>
               <ArrowRight className="w-3.5 h-3.5" />

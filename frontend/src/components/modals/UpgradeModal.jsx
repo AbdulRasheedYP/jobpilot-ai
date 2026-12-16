@@ -67,7 +67,7 @@ export default function UpgradeModal({
           name: orderData.user_name || '',
           email: orderData.user_email || '',
         },
-        theme: { color: '#0F766E' },
+        theme: { color: '#24195D' },
         modal: {
           ondismiss: () => setBusyPlanId(null),
         },
@@ -109,15 +109,15 @@ export default function UpgradeModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-[#F3F9F8] rounded-t-2xl sm:rounded-2xl border border-[#D5E9E6] shadow-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto">
+      <div className="bg-[#F2F3F7] rounded-t-2xl sm:rounded-2xl border border-[#D6D5E3] shadow-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto">
         {/* Header */}
-        <div className="p-4 sm:p-6 bg-white border-b border-[#D5E9E6] flex items-start justify-between gap-3 sticky top-0 z-10">
+        <div className="p-4 sm:p-6 bg-white border-b border-[#D6D5E3] flex items-start justify-between gap-3 sticky top-0 z-10">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#E8F5F3] text-[#0F766E] border border-[#B7DCD6] mb-1.5">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#E7E6ED] text-[#24195D] border border-[#C4C7D8] mb-1.5">
               <Sparkles className="w-3 h-3" />
               <span>Fair &amp; Simple Plans</span>
             </div>
-            <h3 className="text-lg sm:text-xl font-extrabold text-[#134E4A] tracking-tight">
+            <h3 className="text-lg sm:text-xl font-extrabold text-[#1F1952] tracking-tight">
               Unlock more daily runs &amp; full matches
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -128,7 +128,7 @@ export default function UpgradeModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-[#E8F5F3] cursor-pointer"
+            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-[#E7E6ED] cursor-pointer"
             aria-label="Close plans"
           >
             <X className="w-5 h-5" />
@@ -145,21 +145,21 @@ export default function UpgradeModal({
           {/* Current Usage Summary Strip */}
           {planStatus && (
             <div className="grid grid-cols-3 gap-2.5 sm:gap-4 text-xs">
-              <div className="bg-white rounded-xl border border-[#D5E9E6] p-3">
+              <div className="bg-white rounded-xl border border-[#D6D5E3] p-3">
                 <span className="text-[11px] text-slate-500 block">Daily Runs Used</span>
-                <span className="text-sm sm:text-base font-bold text-[#134E4A]">
+                <span className="text-sm sm:text-base font-bold text-[#1F1952]">
                   {planStatus.daily_runs_used} / {planStatus.daily_runs_limit}
                 </span>
               </div>
-              <div className="bg-white rounded-xl border border-[#D5E9E6] p-3">
+              <div className="bg-white rounded-xl border border-[#D6D5E3] p-3">
                 <span className="text-[11px] text-slate-500 block">Extra Credits</span>
-                <span className="text-sm sm:text-base font-bold text-[#0F766E]">
+                <span className="text-sm sm:text-base font-bold text-[#24195D]">
                   {planStatus.extra_run_credits} runs
                 </span>
               </div>
-              <div className="bg-white rounded-xl border border-[#D5E9E6] p-3">
+              <div className="bg-white rounded-xl border border-[#D6D5E3] p-3">
                 <span className="text-[11px] text-slate-500 block">CV Slots Used</span>
-                <span className="text-sm sm:text-base font-bold text-[#134E4A]">
+                <span className="text-sm sm:text-base font-bold text-[#1F1952]">
                   {planStatus.cv_used} / {planStatus.cv_limit}
                 </span>
               </div>
@@ -178,22 +178,22 @@ export default function UpgradeModal({
                   key={plan.id}
                   className={`rounded-2xl p-5 flex flex-col justify-between transition-all border ${
                     isHighlighted
-                      ? 'bg-white border-[#0F766E] ring-2 ring-[#0F766E]/15 shadow-md'
-                      : 'bg-white border-[#D5E9E6] shadow-2xs'
+                      ? 'bg-white border-[#24195D] ring-2 ring-[#24195D]/15 shadow-md'
+                      : 'bg-white border-[#D6D5E3] shadow-2xs'
                   }`}
                 >
                   <div className="space-y-4">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-[#134E4A] flex items-center gap-1.5">
+                      <span className="text-sm font-bold text-[#1F1952] flex items-center gap-1.5">
                         {plan.id === 'pro' ? (
-                          <Crown className="w-4 h-4 text-[#0F766E]" />
+                          <Crown className="w-4 h-4 text-[#24195D]" />
                         ) : plan.id === 'sprint' ? (
-                          <Zap className="w-4 h-4 text-[#0F766E]" />
+                          <Zap className="w-4 h-4 text-[#24195D]" />
                         ) : null}
                         <span>{plan.name}</span>
                       </span>
                       {isHighlighted && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E8F5F3] text-[#0F766E] border border-[#B7DCD6]">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E7E6ED] text-[#24195D] border border-[#C4C7D8]">
                           Popular · UPI
                         </span>
                       )}
@@ -218,7 +218,7 @@ export default function UpgradeModal({
                     <ul className="space-y-2 text-xs text-slate-700 pt-2 border-t border-slate-100">
                       {(plan.features || []).map((feat) => (
                         <li key={feat} className="flex items-start gap-2">
-                          <Check className="w-3.5 h-3.5 text-[#0F766E] shrink-0 mt-0.5" />
+                          <Check className="w-3.5 h-3.5 text-[#24195D] shrink-0 mt-0.5" />
                           <span>{feat}</span>
                         </li>
                       ))}
@@ -227,7 +227,7 @@ export default function UpgradeModal({
 
                   <div className="mt-5 pt-3">
                     {plan.id === 'free' ? (
-                      <div className="w-full py-2.5 text-center text-xs font-semibold rounded-xl bg-[#F3F9F8] text-[#134E4A]/70 border border-[#D5E9E6]">
+                      <div className="w-full py-2.5 text-center text-xs font-semibold rounded-xl bg-[#F2F3F7] text-[#1F1952]/70 border border-[#D6D5E3]">
                         {isCurrent ? 'Current Plan' : 'Included Free'}
                       </div>
                     ) : (
@@ -237,8 +237,8 @@ export default function UpgradeModal({
                         onClick={() => handleSelectPlan(plan)}
                         className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 ${
                           isHighlighted
-                            ? 'bg-[#0F766E] hover:bg-teal-800 text-white shadow-sm'
-                            : 'bg-[#134E4A] hover:bg-teal-900 text-white'
+                            ? 'bg-[#24195D] hover:bg-[#1F1952] text-white shadow-sm'
+                            : 'bg-[#1F1952] hover:bg-[#181344] text-white'
                         }`}
                       >
                         {isBusy && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}

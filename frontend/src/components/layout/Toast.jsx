@@ -18,8 +18,8 @@ export default function Toast({ toast }) {
 
   const variants = {
     success: {
-      container: 'bg-[#134E4A] text-white border-teal-700',
-      icon: <CheckCircle2 className="w-4 h-4 text-teal-300 shrink-0" />,
+      container: 'bg-[#1F1952] text-white border-[#31247A]',
+      icon: <CheckCircle2 className="w-4 h-4 text-indigo-300 shrink-0" />,
     },
     error: {
       container: 'bg-rose-950 text-white border-rose-700',
@@ -31,7 +31,7 @@ export default function Toast({ toast }) {
     },
     info: {
       container: 'bg-slate-900 text-white border-slate-700',
-      icon: <Info className="w-4 h-4 text-teal-300 shrink-0" />,
+      icon: <Info className="w-4 h-4 text-indigo-300 shrink-0" />,
     },
   };
 

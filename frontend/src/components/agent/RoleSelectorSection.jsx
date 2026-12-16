@@ -35,20 +35,20 @@ export default function RoleSelectorSection({
 
       <div
         className={`flex flex-wrap gap-1.5 min-h-[42px] p-2.5 rounded-xl border transition-all ${
-          error ? 'border-rose-400 bg-rose-50/20 shadow-xs' : 'border-[#D5E9E6] bg-[#F3F9F8]'
+          error ? 'border-rose-400 bg-rose-50/20 shadow-xs' : 'border-[#D6D5E3] bg-[#F2F3F7]'
         }`}
       >
         {(targetRoles || []).length > 0 ? (
           (targetRoles || []).map((role) => (
             <span
               key={role}
-              className="bg-[#E8F5F3] border border-[#B7DCD6] text-[#134E4A] font-semibold px-2.5 py-1 rounded-lg text-xs flex items-center gap-1.5 shadow-2xs"
+              className="bg-[#E7E6ED] border border-[#C4C7D8] text-[#1F1952] font-semibold px-2.5 py-1 rounded-lg text-xs flex items-center gap-1.5 shadow-2xs"
             >
               <span>{role}</span>
               <button
                 type="button"
                 onClick={() => onRemoveRole(role)}
-                className="text-[#0F766E] hover:text-rose-600 cursor-pointer"
+                className="text-[#24195D] hover:text-rose-600 cursor-pointer"
                 title={`Remove ${role}`}
               >
                 <X className="w-3 h-3" />
@@ -79,7 +79,7 @@ export default function RoleSelectorSection({
               if (error) onClearError();
             }}
             placeholder="Search across 400+ roles or type custom role (e.g. Data Analyst, RPA, Python, Finance)..."
-            className="w-full pl-8 pr-3 py-2 bg-[#F3F9F8] border border-[#D5E9E6] rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#0F766E] focus:bg-white"
+            className="w-full pl-8 pr-3 py-2 bg-[#F2F3F7] border border-[#D6D5E3] rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#24195D] focus:bg-white"
           />
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
         </div>
@@ -106,7 +106,7 @@ export default function RoleSelectorSection({
                 setNewRoleInput(`${lvl} ${curr}`);
               }
             }}
-            className="px-2 py-0.5 bg-slate-100 hover:bg-[#E8F5F3] hover:text-[#134E4A] hover:border-[#99CDC5] text-slate-600 text-[10px] font-medium rounded border border-[#D5E9E6] transition-colors cursor-pointer"
+            className="px-2 py-0.5 bg-slate-100 hover:bg-[#E7E6ED] hover:text-[#1F1952] hover:border-[#A8A4C6] text-slate-600 text-[10px] font-medium rounded border border-[#D6D5E3] transition-colors cursor-pointer"
           >
             + {lvl}
           </button>
@@ -122,7 +122,7 @@ export default function RoleSelectorSection({
             <button
               type="button"
               onClick={() => setSelectedCategory('All')}
-              className="text-[10px] text-[#0F766E] hover:text-[#0F766E] font-semibold cursor-pointer"
+              className="text-[10px] text-[#24195D] hover:text-[#24195D] font-semibold cursor-pointer"
             >
               Clear Filter (Show All)
             </button>
@@ -147,8 +147,8 @@ export default function RoleSelectorSection({
               onClick={() => setSelectedCategory(cat)}
               className={`px-2.5 py-1 text-[11px] font-medium rounded-full shrink-0 transition-all cursor-pointer ${
                 selectedCategory === cat
-                  ? 'bg-[#0F766E] text-white font-semibold shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-[#E8F5F3] hover:text-[#0F766E]'
+                  ? 'bg-[#24195D] text-white font-semibold shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-[#E7E6ED] hover:text-[#24195D]'
               }`}
             >
               {cat}
@@ -165,7 +165,7 @@ export default function RoleSelectorSection({
             ? `${selectedCategory} Roles (Click to add):`
             : 'Popular Roles (Click to add or select a category above):'}
         </span>
-        <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-1 border border-slate-100 rounded-lg bg-[#F3F9F8]/50">
+        <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-1 border border-slate-100 rounded-lg bg-[#F2F3F7]/50">
           {displayList.length === 0 ? (
             <span className="text-[11px] text-slate-400 py-1 px-2 italic">
               No matching unselected roles found. Type in the box above to add a custom role.
@@ -176,9 +176,9 @@ export default function RoleSelectorSection({
                 key={role}
                 type="button"
                 onClick={() => onSelectRoleOption(role)}
-                className="px-2.5 py-1 bg-white hover:bg-[#E8F5F3] hover:text-[#134E4A] hover:border-[#99CDC5] text-slate-700 text-[11px] font-medium rounded-lg border border-[#D5E9E6] transition-all cursor-pointer flex items-center gap-1 shadow-2xs"
+                className="px-2.5 py-1 bg-white hover:bg-[#E7E6ED] hover:text-[#1F1952] hover:border-[#A8A4C6] text-slate-700 text-[11px] font-medium rounded-lg border border-[#D6D5E3] transition-all cursor-pointer flex items-center gap-1 shadow-2xs"
               >
-                <Plus className="w-3 h-3 text-[#0F766E]" />
+                <Plus className="w-3 h-3 text-[#24195D]" />
                 <span>{role}</span>
               </button>
             ))

@@ -10,7 +10,7 @@ export function DashboardSkeleton() {
       {/* KPI Skeleton Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="bg-white p-5 rounded-2xl border border-[#D5E9E6] shadow-xs space-y-4">
+          <div key={i} className="bg-white p-5 rounded-2xl border border-[#D6D5E3] shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <Bar className="h-3 w-24" />
               <Bar className="h-4 w-4 rounded-md" />
@@ -24,7 +24,7 @@ export function DashboardSkeleton() {
       </div>
 
       {/* Matches Grid Skeleton */}
-      <div className="bg-white rounded-2xl border border-[#D5E9E6] p-6 shadow-xs space-y-5">
+      <div className="bg-white rounded-2xl border border-[#D6D5E3] p-6 shadow-xs space-y-5">
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div className="space-y-2">
             <Bar className="h-5 w-44" />
@@ -38,7 +38,7 @@ export function DashboardSkeleton() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="p-4 rounded-xl border border-[#D5E9E6] bg-[#F3F9F8]/40 space-y-3">
+            <div key={i} className="p-4 rounded-xl border border-[#D6D5E3] bg-[#F2F3F7]/40 space-y-3">
               <div className="flex justify-between items-start gap-2">
                 <div className="space-y-2 flex-1">
                   <Bar className="h-4 w-3/4" />
@@ -68,7 +68,7 @@ export function JobsListSkeleton({ count = 4 }) {
   return (
     <div className="space-y-4 animate-fadeIn">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="p-5 rounded-xl border border-[#D5E9E6] bg-white space-y-3">
+        <div key={i} className="p-5 rounded-xl border border-[#D6D5E3] bg-white space-y-3">
           <div className="flex flex-col md:flex-row justify-between gap-4">
             <div className="space-y-2.5 flex-1">
               <div className="flex items-center gap-2">
@@ -129,7 +129,7 @@ export function TableSkeleton({ rows = 4 }) {
 export function SettingsSkeleton() {
   return (
     <div className="space-y-6 animate-fadeIn">
-      <div className="bg-white rounded-2xl border border-[#D5E9E6] p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl border border-[#D6D5E3] p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-2">
           <Bar className="h-5 w-64" />
           <Bar className="h-3 w-80" />
@@ -141,7 +141,7 @@ export function SettingsSkeleton() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-[#D5E9E6] p-6 space-y-5">
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-[#D6D5E3] p-6 space-y-5">
           <Bar className="h-4 w-32" />
           <Bar className="h-12 w-full rounded-xl" />
           <Bar className="h-9 w-full rounded-lg" />
@@ -151,7 +151,7 @@ export function SettingsSkeleton() {
             ))}
           </div>
         </div>
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#D5E9E6] p-6 space-y-5">
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#D6D5E3] p-6 space-y-5">
           <Bar className="h-4 w-44" />
           <div className="grid grid-cols-3 gap-2">
             <Bar className="h-10 rounded-xl" />
@@ -172,7 +172,7 @@ export function SettingsSkeleton() {
 export function ProfileSkeleton() {
   return (
     <div className="space-y-5 animate-fadeIn">
-      <div className="bg-white rounded-2xl border border-[#D5E9E6] p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl border border-[#D6D5E3] p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-2">
           <Bar className="h-5 w-48" />
           <Bar className="h-3 w-72" />
@@ -183,12 +183,12 @@ export function ProfileSkeleton() {
         </div>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-        <div className="md:col-span-4 lg:col-span-3 bg-white rounded-2xl border border-[#D5E9E6] p-3 space-y-2">
+        <div className="md:col-span-4 lg:col-span-3 bg-white rounded-2xl border border-[#D6D5E3] p-3 space-y-2">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <Bar key={i} className="h-9 w-full rounded-xl" />
           ))}
         </div>
-        <div className="md:col-span-8 lg:col-span-9 bg-white rounded-2xl border border-[#D5E9E6] p-6 space-y-4">
+        <div className="md:col-span-8 lg:col-span-9 bg-white rounded-2xl border border-[#D6D5E3] p-6 space-y-4">
           <Bar className="h-5 w-52" />
           <Bar className="h-36 w-full rounded-2xl" />
           <Bar className="h-12 w-full rounded-xl" />
@@ -201,7 +201,7 @@ export function ProfileSkeleton() {
 export function ExecutionSkeleton() {
   return (
     <div className="space-y-5 animate-fadeIn">
-      <div className="bg-white rounded-2xl border border-[#D5E9E6] p-5 space-y-5">
+      <div className="bg-white rounded-2xl border border-[#D6D5E3] p-5 space-y-5">
         <div className="flex items-center justify-between gap-4">
           <div className="space-y-2">
             <Bar className="h-4 w-44" />
@@ -220,13 +220,13 @@ export function ExecutionSkeleton() {
         <Bar className="h-1.5 w-full rounded-full" />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-8 bg-white rounded-2xl border border-[#D5E9E6] p-5 space-y-3">
+        <div className="lg:col-span-8 bg-white rounded-2xl border border-[#D6D5E3] p-5 space-y-3">
           <Bar className="h-4 w-32" />
           {[1, 2, 3, 4].map((i) => (
             <Bar key={i} className="h-8 w-full" />
           ))}
         </div>
-        <div className="lg:col-span-4 bg-white rounded-2xl border border-[#D5E9E6] p-5 space-y-3">
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-[#D6D5E3] p-5 space-y-3">
           <Bar className="h-4 w-28" />
           {[1, 2, 3].map((i) => (
             <Bar key={i} className="h-11 w-full" />

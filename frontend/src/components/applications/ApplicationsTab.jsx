@@ -3,11 +3,11 @@ import { ExternalLink, Eye, Trash2, Globe, CheckCircle2, RefreshCw } from 'lucid
 import { TableSkeleton } from '../layout/Skeletons';
 
 const STAGE_OPTIONS = [
-  { id: 'APPLIED', label: 'Applied', cls: 'bg-[#E8F5F3] text-[#134E4A] border-[#B7DCD6]' },
+  { id: 'APPLIED', label: 'Applied', cls: 'bg-[#E7E6ED] text-[#1F1952] border-[#C4C7D8]' },
   { id: 'INTERVIEWING', label: 'Interviewing', cls: 'bg-blue-50 text-blue-800 border-blue-200' },
   { id: 'OFFER', label: 'Offer', cls: 'bg-purple-50 text-purple-800 border-purple-200' },
   { id: 'REJECTED', label: 'Rejected', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
-  { id: 'WITHDRAWN', label: 'Withdrawn', cls: 'bg-slate-100 text-slate-600 border-[#D5E9E6]' },
+  { id: 'WITHDRAWN', label: 'Withdrawn', cls: 'bg-slate-100 text-slate-600 border-[#D6D5E3]' },
 ];
 
 export default function ApplicationsTab({
@@ -35,7 +35,7 @@ export default function ApplicationsTab({
   }, [applications, stageFilter]);
 
   return (
-    <div className="bg-white rounded-2xl border border-[#D5E9E6] p-4 sm:p-6 shadow-sm space-y-4 sm:space-y-5">
+    <div className="bg-white rounded-2xl border border-[#D6D5E3] p-4 sm:p-6 shadow-sm space-y-4 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base sm:text-lg font-bold text-slate-900">Step 5: Applications Tracker</h2>
@@ -49,7 +49,7 @@ export default function ApplicationsTab({
             <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-semibold">
               Total: {applications.length}
             </span>
-            <span className="px-3 py-1.5 rounded-xl bg-[#E8F5F3] text-[#0F766E] border border-[#B7DCD6] font-semibold flex items-center gap-1">
+            <span className="px-3 py-1.5 rounded-xl bg-[#E7E6ED] text-[#24195D] border border-[#C4C7D8] font-semibold flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>Confirmed: {confirmedCount}</span>
             </span>
@@ -64,8 +64,8 @@ export default function ApplicationsTab({
             onClick={() => setStageFilter('ALL')}
             className={`px-3 py-1 rounded-full font-semibold border cursor-pointer transition-colors ${
               stageFilter === 'ALL'
-                ? 'bg-[#134E4A] text-white border-[#134E4A]'
-                : 'bg-white text-slate-600 border-[#D5E9E6] hover:bg-[#F3F9F8]'
+                ? 'bg-[#1F1952] text-white border-[#1F1952]'
+                : 'bg-white text-slate-600 border-[#D6D5E3] hover:bg-[#F2F3F7]'
             }`}
           >
             All ({applications.length})
@@ -81,8 +81,8 @@ export default function ApplicationsTab({
                 onClick={() => setStageFilter(st.id)}
                 className={`px-3 py-1 rounded-full font-semibold border cursor-pointer transition-colors ${
                   stageFilter === st.id
-                    ? 'bg-[#0F766E] text-white border-[#0F766E]'
-                    : 'bg-white text-slate-600 border-[#D5E9E6] hover:bg-[#F3F9F8]'
+                    ? 'bg-[#24195D] text-white border-[#24195D]'
+                    : 'bg-white text-slate-600 border-[#D6D5E3] hover:bg-[#F2F3F7]'
                 }`}
               >
                 {st.label} ({count})
@@ -113,7 +113,7 @@ export default function ApplicationsTab({
             return (
               <div
                 key={app.id}
-                className="p-4 rounded-xl border border-[#D5E9E6] bg-[#F3F9F8]/40 space-y-3 text-xs"
+                className="p-4 rounded-xl border border-[#D6D5E3] bg-[#F2F3F7]/40 space-y-3 text-xs"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -122,7 +122,7 @@ export default function ApplicationsTab({
                       {company} • {dateLabel}
                     </p>
                   </div>
-                  <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-semibold bg-[#E8F5F3] text-[#0F766E] px-2 py-0.5 rounded-full border border-[#B7DCD6]">
+                  <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-semibold bg-[#E7E6ED] text-[#24195D] px-2 py-0.5 rounded-full border border-[#C4C7D8]">
                     <Globe className="w-2.5 h-2.5" />
                     <span>{sourceName}</span>
                   </span>
@@ -162,7 +162,7 @@ export default function ApplicationsTab({
                         href={app.job.application_url || app.job.canonical_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="py-1.5 px-2.5 bg-white border border-[#D5E9E6] text-slate-700 font-semibold text-[11px] rounded-lg inline-flex items-center gap-1"
+                        className="py-1.5 px-2.5 bg-white border border-[#D6D5E3] text-slate-700 font-semibold text-[11px] rounded-lg inline-flex items-center gap-1"
                       >
                         <ExternalLink className="w-3 h-3" />
                         <span>Apply</span>
@@ -174,7 +174,7 @@ export default function ApplicationsTab({
                         setViewingApp(app);
                         setModalTab('notes');
                       }}
-                      className="py-1.5 px-2.5 bg-white border border-[#D5E9E6] text-slate-700 font-semibold text-[11px] rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                      className="py-1.5 px-2.5 bg-white border border-[#D6D5E3] text-slate-700 font-semibold text-[11px] rounded-lg inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Eye className="w-3 h-3" />
                       <span>Notes</span>
@@ -183,7 +183,7 @@ export default function ApplicationsTab({
                       type="button"
                       disabled={deletingAppId === app.id}
                       onClick={() => handleDeleteApplication(app.id, app.job_id)}
-                      className="p-1.5 bg-white border border-[#D5E9E6] text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer"
+                      className="p-1.5 bg-white border border-[#D6D5E3] text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer"
                       aria-label="Remove application"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -199,7 +199,7 @@ export default function ApplicationsTab({
             <button
               type="button"
               onClick={() => setStageFilter('ALL')}
-              className="text-[#0F766E] font-semibold hover:underline cursor-pointer"
+              className="text-[#24195D] font-semibold hover:underline cursor-pointer"
             >
               Show All
             </button>
@@ -211,7 +211,7 @@ export default function ApplicationsTab({
               <button
                 type="button"
                 onClick={() => setActiveTab('jobs')}
-                className="px-4 py-2 bg-[#0F766E] text-white font-semibold text-xs rounded-xl cursor-pointer"
+                className="px-4 py-2 bg-[#24195D] text-white font-semibold text-xs rounded-xl cursor-pointer"
               >
                 Go to Validated Jobs
               </button>
@@ -223,7 +223,7 @@ export default function ApplicationsTab({
       {/* Desktop Table View */}
       <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="bg-[#F3F9F8] text-slate-600 uppercase tracking-wider font-semibold border-b border-[#D5E9E6]">
+          <thead className="bg-[#F2F3F7] text-slate-600 uppercase tracking-wider font-semibold border-b border-[#D6D5E3]">
             <tr>
               <th className="py-3 px-4">Role &amp; Company</th>
               <th className="py-3 px-4">Pipeline Stage</th>
@@ -253,19 +253,19 @@ export default function ApplicationsTab({
                   'Uploaded CV';
 
                 return (
-                  <tr key={app.id} className="hover:bg-[#F3F9F8]/60 transition-colors">
+                  <tr key={app.id} className="hover:bg-[#F2F3F7]/60 transition-colors">
                     <td className="py-4 px-4 font-bold text-slate-900">
                       <div className="flex flex-wrap items-center gap-2">
                         <span>{jobTitle}</span>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-[#E8F5F3] text-[#0F766E] px-2 py-0.5 rounded-full border border-[#B7DCD6]">
-                          <Globe className="w-2.5 h-2.5 text-[#0F766E]" />
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-[#E7E6ED] text-[#24195D] px-2 py-0.5 rounded-full border border-[#C4C7D8]">
+                          <Globe className="w-2.5 h-2.5 text-[#24195D]" />
                           <span>{sourceName}</span>
                         </span>
                       </div>
                       <div className="text-[11px] text-slate-500 font-normal flex flex-wrap items-center gap-2 mt-0.5">
                         <span>{company}</span>
                         <span>•</span>
-                        <span className="text-[#0F766E] font-medium">CV: {cvName}</span>
+                        <span className="text-[#24195D] font-medium">CV: {cvName}</span>
                         {app.notes && (
                           <>
                             <span>•</span>
@@ -294,7 +294,7 @@ export default function ApplicationsTab({
                             ))}
                           </select>
                           {updatingAppId === app.id && (
-                            <RefreshCw className="w-3 h-3 animate-spin text-[#0F766E]" />
+                            <RefreshCw className="w-3 h-3 animate-spin text-[#24195D]" />
                           )}
                         </div>
                       ) : (
@@ -307,7 +307,7 @@ export default function ApplicationsTab({
                       <span
                         className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold ${
                           app.status === 'APPLIED_CONFIRMED'
-                            ? 'bg-teal-100 text-[#134E4A]'
+                            ? 'bg-[#E7E6ED] text-[#1F1952]'
                             : app.status === 'WITHDRAWN'
                             ? 'bg-slate-100 text-slate-600'
                             : 'bg-amber-100 text-amber-800'
@@ -375,7 +375,7 @@ export default function ApplicationsTab({
                   <button
                     type="button"
                     onClick={() => setStageFilter('ALL')}
-                    className="text-[#0F766E] font-semibold hover:underline cursor-pointer"
+                    className="text-[#24195D] font-semibold hover:underline cursor-pointer"
                   >
                     Show All
                   </button>
@@ -389,7 +389,7 @@ export default function ApplicationsTab({
                     <button
                       type="button"
                       onClick={() => setActiveTab('jobs')}
-                      className="px-4 py-2 bg-[#0F766E] hover:bg-teal-800 text-white font-semibold text-xs rounded-xl cursor-pointer transition-colors shadow-sm"
+                      className="px-4 py-2 bg-[#24195D] hover:bg-[#1F1952] text-white font-semibold text-xs rounded-xl cursor-pointer transition-colors shadow-sm"
                     >
                       Go to Step 4: Validated Jobs
                     </button>

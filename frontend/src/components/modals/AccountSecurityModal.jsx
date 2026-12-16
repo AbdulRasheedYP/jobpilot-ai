@@ -31,16 +31,16 @@ export default function AccountSecurityModal({
         if (e.target === e.currentTarget) onClose?.();
       }}
     >
-      <div className="bg-[#F3F9F8] rounded-2xl border border-[#D5E9E6] w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl animate-slideUpFade">
-        <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-md px-5 py-4 border-b border-[#D5E9E6] flex items-center justify-between gap-3">
+      <div className="bg-[#F2F3F7] rounded-2xl border border-[#D6D5E3] w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl animate-slideUpFade">
+        <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-md px-5 py-4 border-b border-[#D6D5E3] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="p-2 rounded-xl bg-[#E8F5F3] text-[#0F766E] border border-[#B7DCD6] shrink-0">
+            <div className="p-2 rounded-xl bg-[#E7E6ED] text-[#24195D] border border-[#C4C7D8] shrink-0">
               <ShieldCheck className="w-4 h-4" />
             </div>
             <div className="min-w-0">
               <h2
                 id="account-security-modal-title"
-                className="text-sm sm:text-base font-bold text-[#134E4A] truncate"
+                className="text-sm sm:text-base font-bold text-[#1F1952] truncate"
               >
                 Account &amp; Security
               </h2>
@@ -53,7 +53,7 @@ export default function AccountSecurityModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-500 hover:bg-[#E8F5F3] hover:text-[#134E4A] cursor-pointer transition-colors"
+            className="p-2 rounded-xl text-slate-500 hover:bg-[#E7E6ED] hover:text-[#1F1952] cursor-pointer transition-colors"
             aria-label="Close Account & Security"
           >
             <X className="w-4 h-4" />
