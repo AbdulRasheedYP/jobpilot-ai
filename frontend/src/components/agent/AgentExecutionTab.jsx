@@ -1,19 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
-  ArrowDown,
   Check,
   ChevronDown,
   ChevronRight,
   ChevronUp,
   Compass,
-  Database,
   Filter,
-  Globe,
   Play,
   Radar,
   RefreshCw,
-  Search,
   Sparkles,
   Square,
   Terminal,
@@ -21,22 +17,22 @@ import {
 import { ExecutionSkeleton } from '../layout/Skeletons';
 
 const PIPELINE_STAGES = [
-  { id: 'PLANNING', label: 'Plan', sublabel: 'Queries & Rules', Icon: Compass },
-  { id: 'DISCOVERY', label: 'Execute', sublabel: 'Scan Portals', Icon: Radar },
-  { id: 'VALIDATION', label: 'Validate', sublabel: 'Gate Funnel', Icon: Filter },
-  { id: 'DECISION', label: 'Decide', sublabel: 'Rank Top Fit', Icon: Sparkles },
-  { id: 'COMPLETED', label: 'Ready', sublabel: 'Matches Ready', Icon: Check },
+  { id: 'PLANNING', label: 'Plan', Icon: Compass },
+  { id: 'DISCOVERY', label: 'Execute', Icon: Radar },
+  { id: 'VALIDATION', label: 'Validate', Icon: Filter },
+  { id: 'DECISION', label: 'Decide', Icon: Sparkles },
+  { id: 'COMPLETED', label: 'Ready', Icon: Check },
 ];
 
 const BREAKDOWN_LABELS = [
-  { key: 'duplicate_or_seen', label: 'Already Seen / Dupes', barColor: 'bg-slate-400', dot: 'bg-slate-400', desc: 'Already shown in earlier runs' },
-  { key: 'location_or_work_mode', label: 'Location / Work Mode', barColor: 'bg-indigo-400', dot: 'bg-indigo-400', desc: 'Outside target city/region or mode' },
-  { key: 'experience_mismatch', label: 'Experience Level', barColor: 'bg-[#24195D]', dot: 'bg-[#24195D]', desc: 'Requires more years than selected tier' },
-  { key: 'role_mismatch', label: 'Role Mismatch', barColor: 'bg-rose-400', dot: 'bg-rose-400', desc: 'Title/domain outside target roles' },
-  { key: 'expired_date', label: 'Date Window', barColor: 'bg-amber-500', dot: 'bg-amber-500', desc: 'Older than freshness window' },
-  { key: 'below_min_score', label: 'Below Min Score', barColor: 'bg-slate-500', dot: 'bg-slate-500', desc: 'Below minimum CV match %' },
-  { key: 'trimmed_overflow', label: 'Overflow Trimmed', barColor: 'bg-[#362882]', dot: 'bg-[#362882]', desc: 'Lower-ranked beyond Top-N cap' },
-  { key: 'other_gate', label: 'Other Rules', barColor: 'bg-slate-400', dot: 'bg-slate-400', desc: 'Invalid link or incomplete metadata' },
+  { key: 'experience_mismatch', label: 'Experience Level', dot: 'bg-[#24195D]' },
+  { key: 'location_or_work_mode', label: 'Location / Work Mode', dot: 'bg-indigo-400' },
+  { key: 'role_mismatch', label: 'Role Mismatch', dot: 'bg-rose-400' },
+  { key: 'below_min_score', label: 'Below Min Score', dot: 'bg-slate-500' },
+  { key: 'duplicate_or_seen', label: 'Already Seen / Dupes', dot: 'bg-slate-400' },
+  { key: 'expired_date', label: 'Date Window', dot: 'bg-amber-500' },
+  { key: 'trimmed_overflow', label: 'Overflow Trimmed', dot: 'bg-[#362882]' },
+  { key: 'other_gate', label: 'Other Rules', dot: 'bg-slate-400' },
 ];
 
 function formatDuration(seconds) {
@@ -106,7 +102,6 @@ function deriveFunnelTelemetry(agentLogs, activeRun, jobsCount) {
   let matchingEvent = null;
   let decisionEvent = null;
   const sourceStats = {};
-  const scannedQueries = [];
 
   for (const ev of logs) {
     const type = String(ev.event_type || '').toUpperCase();
@@ -119,14 +114,6 @@ function deriveFunnelTelemetry(agentLogs, activeRun, jobsCount) {
       const src = String(payload.source || '').toUpperCase();
       if (src) {
         sourceStats[src] = (sourceStats[src] || 0) + Number(payload.batch_fetched || 0);
-      }
-      if (payload.query) {
-        scannedQueries.push({
-          source: src,
-          query: payload.query,
-          location: payload.location,
-          count: Number(payload.batch_fetched || 0),
-        });
       }
     }
     if (type === 'WAVE_PROGRESS') latestWaveEvent = ev;
@@ -185,55 +172,48 @@ function deriveFunnelTelemetry(agentLogs, activeRun, jobsCount) {
     null;
 
   const topPick = decPayload.top_pick || null;
-
   const completedCalls = livePayload.completed_calls ?? (validationEvent ? planPayload?.max_api_calls ?? 0 : 0);
   const totalCalls = livePayload.total_calls ?? planPayload?.max_api_calls ?? 0;
 
   return {
     planPayload,
     sourceStats,
-    scannedQueries,
     totalFetched: Number(totalFetched || 0),
     rejectedCount: rejectedCount !== undefined ? Number(rejectedCount) : undefined,
     duplicatesSkipped: Number(duplicatesSkipped || 0),
     breakdown,
-    passedPreDb: Number(passedPreDb || 0),
     finalMatched: Number(finalMatched || 0),
     strongMatches,
     topPick,
     completedCalls: Number(completedCalls || 0),
     totalCalls: Number(totalCalls || 0),
     decisionEvent,
-    validationEvent,
   };
 }
 
-function FlowStepBadge({ stepNum, active, done, failed }) {
-  if (failed) {
-    return (
-      <span className="w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center text-[11px] font-bold shrink-0">
-        <AlertCircle className="w-3.5 h-3.5" />
-      </span>
-    );
-  }
-  if (active) {
-    return (
-      <span className="relative w-6 h-6 rounded-full bg-[#24195D] text-white flex items-center justify-center text-[11px] font-bold shrink-0 ring-4 ring-[#24195D]/20">
-        <RefreshCw className="w-3 h-3 animate-spin" />
-      </span>
-    );
-  }
-  if (done) {
-    return (
-      <span className="w-6 h-6 rounded-full bg-[#24195D] text-white flex items-center justify-center text-[11px] font-bold shrink-0">
-        <Check className="w-3.5 h-3.5" />
-      </span>
-    );
-  }
+function FlowDot({ stepNum, isActive, isDone, isFailed }) {
   return (
-    <span className="w-6 h-6 rounded-full bg-[#F2F3F7] border border-[#D6D5E3] text-slate-500 flex items-center justify-center text-[11px] font-bold shrink-0">
-      {stepNum}
-    </span>
+    <div
+      className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-all duration-300 ${
+        isFailed
+          ? 'bg-rose-600 text-white'
+          : isActive
+          ? 'bg-[#24195D] text-white animate-softBreathing scale-105'
+          : isDone
+          ? 'bg-[#24195D] text-white'
+          : 'bg-[#F2F3F7] border border-[#D6D5E3] text-slate-400'
+      }`}
+    >
+      {isActive ? (
+        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+      ) : isDone ? (
+        <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+      ) : isFailed ? (
+        <AlertCircle className="w-3.5 h-3.5" />
+      ) : (
+        stepNum
+      )}
+    </div>
   );
 }
 
@@ -252,7 +232,7 @@ export default function AgentExecutionTab({
   setActiveTab,
 }) {
   const [nowMs, setNowMs] = useState(Date.now());
-  const [showRawLogs, setShowRawLogs] = useState(false);
+  const [showLogs, setShowLogs] = useState(false);
   const logContainerRef = useRef(null);
 
   useEffect(() => {
@@ -263,10 +243,10 @@ export default function AgentExecutionTab({
   }, [isRunning]);
 
   useEffect(() => {
-    if (isRunning && showRawLogs && logContainerRef.current) {
+    if (isRunning && showLogs && logContainerRef.current) {
       logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
     }
-  }, [agentLogs.length, isRunning, showRawLogs]);
+  }, [agentLogs.length, isRunning, showLogs]);
 
   const { activeIndex, progressPct, failedIndex } = computePipelineState(isRunning, activeRun, agentLogs);
 
@@ -287,7 +267,6 @@ export default function AgentExecutionTab({
 
   const latestLog = agentLogs.length > 0 ? agentLogs[agentLogs.length - 1] : null;
   const runStatus = isRunning ? 'RUNNING' : String(activeRun?.status || 'IDLE').toUpperCase();
-  const activeStageMeta = PIPELINE_STAGES[Math.min(Math.max(activeIndex, 0), PIPELINE_STAGES.length - 1)];
 
   const breakdownItems = BREAKDOWN_LABELS.map((item) => ({
     ...item,
@@ -300,7 +279,6 @@ export default function AgentExecutionTab({
   const dupePct = Math.min(100 - keptPct, Math.round((funnel.duplicatesSkipped / totalForRatio) * 100));
   const filteredPct = Math.max(0, 100 - keptPct - dupePct);
 
-  // Determine step completion flags for the Visual Behind-the-Scenes Flow
   const isStageDone = (idx) =>
     runStatus === 'COMPLETED' || (!isRunning && runStatus === 'FAILED' && failedIndex > idx) || activeIndex > idx;
   const isStageActive = (idx) => isRunning && activeIndex === idx;
@@ -312,56 +290,52 @@ export default function AgentExecutionTab({
 
   return (
     <div className="space-y-5 animate-fadeIn">
-      {/* 1. Top Control & Live Stepper Hero */}
+      {/* Main Minimal Workflow Card */}
       <div className="bg-white rounded-2xl border border-[#D6D5E3] shadow-xs overflow-hidden">
-        <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100">
-          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-            <div className="relative flex items-center justify-center w-10 h-10 rounded-xl bg-[#E7E6ED] text-[#24195D] shrink-0">
-              {isRunning ? (
-                <>
-                  <span className="absolute inset-0 rounded-xl bg-[#24195D]/20 animate-ping" />
-                  <RefreshCw className="w-4 h-4 animate-spin relative z-10" />
-                </>
-              ) : runStatus === 'COMPLETED' ? (
-                <Check className="w-4 h-4 stroke-[2.5]" />
-              ) : runStatus === 'FAILED' ? (
-                <AlertCircle className="w-4 h-4 text-rose-600" />
-              ) : (
-                <Compass className="w-4 h-4" />
-              )}
-            </div>
+        {/* Header Bar */}
+        <div className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100">
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                isRunning
+                  ? 'bg-[#24195D] animate-ping'
+                  : runStatus === 'COMPLETED'
+                  ? 'bg-[#24195D]'
+                  : runStatus === 'FAILED'
+                  ? 'bg-rose-500'
+                  : 'bg-slate-300'
+              }`}
+            />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-bold text-slate-900">
                   {isRunning
-                    ? `${activeStageMeta?.label || 'Executing'}: ${activeStageMeta?.sublabel || 'Working...'}`
+                    ? 'Agent Workflow Running...'
                     : runStatus === 'COMPLETED'
-                    ? 'Live Agent Workflow Complete'
+                    ? 'Live Data Filtering Funnel'
                     : runStatus === 'STOPPED'
                     ? 'Execution Stopped'
                     : runStatus === 'FAILED'
                     ? 'Execution Failed'
-                    : 'Behind-the-Scenes Agent Workflow'}
+                    : 'Live Data Filtering Funnel'}
                 </h3>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#F2F3F7] border border-[#D6D5E3] text-slate-600">
+                <span className="text-[11px] font-mono text-slate-400 tabular-nums">
                   {formatDuration(durationSeconds)}
                 </span>
                 {isRunning && funnel.totalCalls > 0 && (
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#E7E6ED] text-[#24195D]">
-                    API {funnel.completedCalls}/{funnel.totalCalls}
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#E7E6ED] text-[#24195D]">
+                    {funnel.completedCalls}/{funnel.totalCalls} feeds
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 line-clamp-2 sm:truncate mt-0.5">
+              <p className="text-xs text-slate-500 truncate mt-0.5">
                 {isRunning
-                  ? latestLog?.message || 'Planning queries & scanning live job APIs...'
-                  : runStatus === 'STOPPED'
-                  ? 'Execution stopped cleanly by user request.'
+                  ? latestLog?.message || 'Preparing search plan and scanning live portals...'
                   : runStatus === 'FAILED'
                   ? activeRun?.error_summary || 'Execution stopped due to an error.'
                   : runStatus === 'COMPLETED'
-                  ? `${funnel.finalMatched} best matches delivered from ${funnel.totalFetched} raw openings scanned.`
-                  : 'Click "Run Agent" to watch how JobPilot searches portals, filters mismatches, and picks your top fits.'}
+                  ? `Filtered ${funnel.totalFetched} raw openings down to ${funnel.finalMatched} best CV matches.`
+                  : 'Run the agent to watch each step from search planning to final match ranking.'}
               </p>
             </div>
           </div>
@@ -410,9 +384,9 @@ export default function AgentExecutionTab({
           </div>
         </div>
 
-        {/* 5-Stage Connected Flow Stepper */}
-        <div className="px-5 py-4 space-y-3">
-          <div className="grid grid-cols-5 gap-1.5 sm:gap-2 items-center">
+        {/* Minimal Horizontal Flow Progress Rail */}
+        <div className="px-6 py-4 bg-[#F2F3F7]/45 border-b border-slate-100 space-y-3">
+          <div className="grid grid-cols-5 gap-2 items-center">
             {PIPELINE_STAGES.map((stage, idx) => {
               const IconComp = stage.Icon;
               const isFailed = isStageFailed(idx);
@@ -422,63 +396,53 @@ export default function AgentExecutionTab({
               return (
                 <div key={stage.id} className="relative flex flex-col items-center text-center">
                   {idx < PIPELINE_STAGES.length - 1 && (
-                    <div className="hidden sm:block absolute top-4 left-[58%] right-[-42%] h-0.5 bg-slate-200 overflow-hidden rounded-full z-0">
+                    <div className="hidden sm:block absolute top-3.5 left-[58%] right-[-42%] h-0.5 bg-slate-200 rounded-full overflow-hidden z-0">
                       <div
                         className={`h-full transition-all duration-500 ${
                           isDone ? 'w-full bg-[#24195D]' : isActive ? 'w-1/2 bg-[#24195D]/70' : 'w-0'
                         }`}
                       />
                       {isActive && (
-                        <div className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/90 to-transparent animate-flowBeam" />
+                        <div className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/95 to-transparent animate-flowBeam" />
                       )}
                     </div>
                   )}
 
                   <div
-                    className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 ${
+                    className={`relative z-10 w-7 h-7 rounded-full flex items-center justify-center transition-all duration-300 ${
                       isFailed
-                        ? 'bg-rose-600 text-white shadow-sm'
+                        ? 'bg-rose-600 text-white'
                         : isActive
-                        ? 'bg-[#24195D] text-white ring-4 ring-[#24195D]/20 scale-110 shadow-md shadow-[#24195D]/25'
+                        ? 'bg-[#24195D] text-white animate-softBreathing scale-110'
                         : isDone
                         ? 'bg-[#24195D] text-white'
-                        : 'bg-slate-100 text-slate-400 border border-slate-200'
+                        : 'bg-white border border-[#D6D5E3] text-slate-400'
                     }`}
                   >
-                    {isActive && (
-                      <span className="absolute inset-0 rounded-full border-2 border-[#24195D]/40 animate-ping" />
-                    )}
                     {isActive ? (
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin relative z-10" />
+                      <RefreshCw className="w-3 h-3 animate-spin" />
                     ) : isDone ? (
-                      <Check className="w-3.5 h-3.5" />
+                      <Check className="w-3 h-3 stroke-[2.5]" />
                     ) : isFailed ? (
-                      <AlertCircle className="w-3.5 h-3.5" />
+                      <AlertCircle className="w-3 h-3" />
                     ) : (
-                      <IconComp className="w-3.5 h-3.5" />
+                      <IconComp className="w-3 h-3" />
                     )}
                   </div>
 
                   <span
-                    className={`mt-1.5 text-[11px] sm:text-xs font-bold leading-tight ${
-                      isFailed
-                        ? 'text-rose-700'
-                        : isActive || isDone
-                        ? 'text-[#1F1952]'
-                        : 'text-slate-400'
+                    className={`mt-1.5 text-[11px] font-semibold ${
+                      isFailed ? 'text-rose-700' : isActive || isDone ? 'text-[#1F1952]' : 'text-slate-400'
                     }`}
                   >
                     {stage.label}
-                  </span>
-                  <span className="hidden md:block text-[10px] text-slate-400 leading-tight mt-0.5">
-                    {stage.sublabel}
                   </span>
                 </div>
               );
             })}
           </div>
 
-          <div className="relative w-full h-1.5 bg-[#F2F3F7] rounded-full overflow-hidden">
+          <div className="relative w-full h-1 bg-[#E7E6ED] rounded-full overflow-hidden">
             <div
               className={`relative h-full rounded-full transition-all duration-500 overflow-hidden ${
                 runStatus === 'FAILED' ? 'bg-rose-500' : 'bg-[#24195D]'
@@ -486,398 +450,285 @@ export default function AgentExecutionTab({
               style={{ width: `${progressPct}%` }}
             >
               {isRunning && (
-                <div className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/35 to-transparent animate-flowBeam" />
+                <div className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-flowBeam" />
               )}
             </div>
           </div>
         </div>
-      </div>
 
-      {/* 2. Visual Behind-the-Scenes Flow Walkthrough (User-Friendly Step-by-Step Story) */}
-      <div className="bg-white rounded-2xl border border-[#D6D5E3] shadow-xs p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#F2F3F7] border border-[#D6D5E3] flex items-center justify-center text-[#24195D] shrink-0">
-              <Database className="w-4 h-4" />
+        {/* Clean Behind-the-Scenes Vertical Flow Timeline */}
+        <div className="p-6 space-y-0">
+          {/* Step 1: Query & Rule Plan */}
+          <div className="relative flex gap-4 pb-6 animate-slideUpFade">
+            <div className="relative flex flex-col items-center">
+              <FlowDot
+                stepNum="1"
+                isActive={isStageActive(0)}
+                isDone={isStageDone(0)}
+                isFailed={isStageFailed(0)}
+              />
+              <div className="w-0.5 flex-1 mt-1.5 bg-[#E7E6ED] relative overflow-hidden rounded-full">
+                {(isStageActive(0) || isStageActive(1)) && (
+                  <div className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-transparent via-[#24195D] to-transparent animate-flowPulseY" />
+                )}
+                {isStageDone(0) && <div className="w-full h-full bg-[#24195D]/30" />}
+              </div>
             </div>
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#1F1952]">
-                Live Data Filtering Funnel
-              </h4>
-              <p className="text-[11px] text-slate-500">
-                Behind-the-scenes flow: how the agent builds searches, scans live APIs, and filters down to your best fits.
-              </p>
+
+            <div className="flex-1 min-w-0 pt-0.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-bold text-[#1F1952]">Search Strategy Planned</h4>
+                <span className="text-[11px] text-slate-400">CV skills & search preferences</span>
+              </div>
+
+              {funnel.planPayload ? (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {(funnel.planPayload.queries || []).map((q) => (
+                    <span
+                      key={q}
+                      className="px-2.5 py-1 rounded-lg bg-[#F2F3F7] border border-[#D6D5E3] text-[11px] font-semibold text-slate-700"
+                    >
+                      &ldquo;{q}&rdquo;
+                    </span>
+                  ))}
+                  {(funnel.planPayload.locations || []).map((loc) => (
+                    <span key={loc} className="px-2 py-0.5 rounded-full bg-[#E7E6ED] text-[#1F1952] text-[10px] font-semibold">
+                      {loc}
+                    </span>
+                  ))}
+                  {(funnel.planPayload.experience_levels || []).length > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#F2F3F7] text-slate-600 text-[10px] capitalize">
+                      {funnel.planPayload.experience_levels.join(', ')}
+                    </span>
+                  )}
+                  {funnel.planPayload.posted_within_days && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#F2F3F7] text-slate-600 text-[10px]">
+                      ≤ {funnel.planPayload.posted_within_days}d
+                    </span>
+                  )}
+                  {funnel.planPayload.min_match_score !== undefined && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#F2F3F7] text-slate-600 text-[10px]">
+                      ≥ {funnel.planPayload.min_match_score}%
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-400 mt-1">
+                  {isRunning ? 'Building tailored search queries...' : 'Queries & target rules will appear here.'}
+                </p>
+              )}
             </div>
           </div>
 
-          {sourceEntries.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {sourceEntries.map(([src, count]) => (
-                <span
-                  key={src}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F2F3F7] border border-[#D6D5E3] text-[11px] font-semibold text-slate-700"
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full bg-[#24195D] ${isRunning ? 'animate-ping' : ''}`} />
-                  <span>{`${src}: ${count}`}</span>
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Visual Flow Step 1 & Step 2 Side-by-Side */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-          {/* Flow Step 1: Planning Search Queries & Rules */}
-          <div
-            className={`lg:col-span-5 rounded-xl border p-4 transition-all ${
-              isStageActive(0)
-                ? 'border-[#24195D] bg-[#E7E6ED]/40 shadow-xs'
-                : 'border-[#D6D5E3] bg-[#F2F3F7]/75'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <div className="flex items-center gap-2.5">
-                <FlowStepBadge
-                  stepNum="1"
-                  active={isStageActive(0)}
-                  done={isStageDone(0)}
-                  failed={isStageFailed(0)}
-                />
-                <div>
-                  <h5 className="text-xs font-bold text-[#1F1952]">Search Plan Built</h5>
-                  <p className="text-[10px] text-slate-500">Generated from your CV skills & target rules</p>
-                </div>
+          {/* Step 2: Live API Scan */}
+          <div className="relative flex gap-4 pb-6 animate-slideUpFade" style={{ animationDelay: '60ms' }}>
+            <div className="relative flex flex-col items-center">
+              <FlowDot
+                stepNum="2"
+                isActive={isStageActive(1)}
+                isDone={isStageDone(1)}
+                isFailed={isStageFailed(1)}
+              />
+              <div className="w-0.5 flex-1 mt-1.5 bg-[#E7E6ED] relative overflow-hidden rounded-full">
+                {(isStageActive(1) || isStageActive(2)) && (
+                  <div className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-transparent via-[#24195D] to-transparent animate-flowPulseY" />
+                )}
+                {isStageDone(1) && <div className="w-full h-full bg-[#24195D]/30" />}
               </div>
-              <Search className="w-3.5 h-3.5 text-slate-400" />
             </div>
 
-            {funnel.planPayload ? (
-              <div className="space-y-2.5">
+            <div className="flex-1 min-w-0 pt-0.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block mb-1">
-                    Search Queries Sent
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(funnel.planPayload.queries || []).map((q) => (
-                      <span
-                        key={q}
-                        className="px-2 py-0.5 rounded-md bg-white border border-[#D6D5E3] text-[11px] font-medium text-slate-700"
-                      >
-                        &ldquo;{q}&rdquo;
-                      </span>
-                    ))}
-                  </div>
+                  <h4 className="text-xs font-bold text-[#1F1952]">Raw Jobs Scanned From Live APIs</h4>
+                  <p className="text-[11px] text-slate-400 mt-0.5">All unfiltered openings retrieved before applying gates</p>
                 </div>
-                <div>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block mb-1">
-                    Applied Rules
-                  </span>
-                  <div className="flex flex-wrap gap-1.5 text-[10px]">
-                    {(funnel.planPayload.locations || []).map((loc) => (
-                      <span key={loc} className="px-2 py-0.5 rounded-full bg-[#E7E6ED] text-[#1F1952] font-semibold">
-                        {loc}
-                      </span>
-                    ))}
-                    {(funnel.planPayload.experience_levels || []).length > 0 && (
-                      <span className="px-2 py-0.5 rounded-full bg-white border border-[#D6D5E3] text-slate-700 capitalize">
-                        {funnel.planPayload.experience_levels.join(', ')}
-                      </span>
-                    )}
-                    {funnel.planPayload.posted_within_days && (
-                      <span className="px-2 py-0.5 rounded-full bg-white border border-[#D6D5E3] text-slate-600">
-                        ≤ {funnel.planPayload.posted_within_days}d fresh
-                      </span>
-                    )}
-                    {funnel.planPayload.min_match_score !== undefined && (
-                      <span className="px-2 py-0.5 rounded-full bg-white border border-[#D6D5E3] text-slate-600">
-                        Score ≥ {funnel.planPayload.min_match_score}%
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <p className="text-[11px] text-slate-400 italic py-2">
-                {isRunning ? 'Building tailored search queries from your CV...' : 'Run the agent to see search queries & rules.'}
-              </p>
-            )}
-          </div>
-
-          {/* Flow Step 2: Live Portal Scanning */}
-          <div
-            className={`lg:col-span-7 rounded-xl border p-4 transition-all ${
-              isStageActive(1)
-                ? 'border-[#24195D] bg-[#E7E6ED]/40 shadow-xs'
-                : 'border-[#D6D5E3] bg-[#F2F3F7]/75'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <div className="flex items-center gap-2.5">
-                <FlowStepBadge
-                  stepNum="2"
-                  active={isStageActive(1)}
-                  done={isStageDone(1)}
-                  failed={isStageFailed(1)}
-                />
-                <div>
-                  <h5 className="text-xs font-bold text-[#1F1952]">Scanning Live Job Portals</h5>
-                  <p className="text-[10px] text-slate-500">Unfiltered raw listings collected directly from APIs</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="flex items-baseline gap-1.5 justify-end">
+                <div className="flex items-baseline gap-1.5">
                   <strong className="text-2xl font-extrabold text-slate-900 tabular-nums">
                     {funnel.totalFetched}
                   </strong>
-                  <span className="text-[11px] text-slate-500 font-medium">raw jobs</span>
+                  <span className="text-xs text-slate-500">raw</span>
+                </div>
+              </div>
+
+              {sourceEntries.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {sourceEntries.map(([src, count]) => (
+                    <span
+                      key={src}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F2F3F7] border border-[#D6D5E3] text-[11px] font-semibold text-slate-700"
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full bg-[#24195D] ${isRunning ? 'animate-ping' : ''}`} />
+                      <span>{`${src}: ${count}`}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Step 3: Rule Filtering Funnel */}
+          <div className="relative flex gap-4 pb-6 animate-slideUpFade" style={{ animationDelay: '120ms' }}>
+            <div className="relative flex flex-col items-center">
+              <FlowDot
+                stepNum="3"
+                isActive={isStageActive(2)}
+                isDone={isStageDone(2)}
+                isFailed={isStageFailed(2)}
+              />
+              <div className="w-0.5 flex-1 mt-1.5 bg-[#E7E6ED] relative overflow-hidden rounded-full">
+                {(isStageActive(2) || isStageActive(3)) && (
+                  <div className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-transparent via-[#24195D] to-transparent animate-flowPulseY" />
+                )}
+                {isStageDone(2) && <div className="w-full h-full bg-[#24195D]/30" />}
+              </div>
+            </div>
+
+            <div className="flex-1 min-w-0 pt-0.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-bold text-[#1F1952]">Filtered Out by Validation Rules</h4>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Mismatches & duplicates eliminated automatically
+                  </p>
+                </div>
+                <div className="flex items-baseline gap-1.5">
+                  <strong className="text-2xl font-extrabold text-slate-800 tabular-nums">
+                    {funnel.rejectedCount !== undefined ? funnel.rejectedCount : 0}
+                  </strong>
+                  <span className="text-xs text-slate-500">
+                    filtered{funnel.duplicatesSkipped > 0 ? ` · ${funnel.duplicatesSkipped} dupes` : ''}
+                  </span>
+                </div>
+              </div>
+
+              {breakdownItems.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {breakdownItems.map((b) => (
+                    <span
+                      key={b.key}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F2F3F7] border border-[#D6D5E3] text-[11px] font-medium text-slate-700"
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${b.dot}`} />
+                      <span>{`${b.label}: ${b.count}`}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {funnel.totalFetched > 0 && (
+                <div className="mt-3 space-y-1">
+                  <div className="w-full h-1.5 rounded-full bg-[#F2F3F7] overflow-hidden flex">
+                    {keptPct > 0 && (
+                      <div className="bg-[#24195D] transition-all duration-500" style={{ width: `${keptPct}%` }} />
+                    )}
+                    {dupePct > 0 && (
+                      <div className="bg-[#9E9BB8] transition-all duration-500" style={{ width: `${dupePct}%` }} />
+                    )}
+                    {filteredPct > 0 && (
+                      <div className="bg-[#D6D5E3] transition-all duration-500" style={{ width: `${filteredPct}%` }} />
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4 text-[10px] text-slate-400">
+                    <span>Kept {keptPct}%</span>
+                    <span>Rule Filtered {filteredPct}%</span>
+                    {funnel.duplicatesSkipped > 0 && <span>Duplicates {dupePct}%</span>}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Step 4: Final Decision & Ranked Top Matches */}
+          <div className="relative flex gap-4 animate-slideUpFade" style={{ animationDelay: '180ms' }}>
+            <div className="relative flex flex-col items-center">
+              <FlowDot
+                stepNum="4"
+                isActive={isStageActive(3) || isStageActive(4)}
+                isDone={isStageDone(3) && runStatus === 'COMPLETED'}
+                isFailed={isStageFailed(3)}
+              />
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <div className="rounded-xl bg-[#24195D] text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm shadow-[#24195D]/15">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-white/75">
+                      Top Qualified Matches Selected
+                    </span>
+                    {funnel.topPick?.score && (
+                      <span className="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold">
+                        Best Fit {funnel.topPick.score}%
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs sm:text-sm font-medium text-white/95 leading-relaxed break-words">
+                    {funnel.decisionEvent?.message ||
+                      (isRunning
+                        ? 'Scoring qualified jobs against your CV & ranking top fits...'
+                        : 'Your ranked top matches & best fit recommendation appear here.')}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                  <div className="text-right">
+                    <div className="text-2xl font-extrabold text-white tabular-nums leading-none">
+                      {funnel.finalMatched}
+                    </div>
+                    <span className="text-[10px] text-white/75">selected</span>
+                  </div>
+                  {!isRunning && (hasEverRun || jobsCount > 0) && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('jobs')}
+                      className="px-3.5 py-2 bg-white hover:bg-[#F2F3F7] text-[#1F1952] font-bold text-xs rounded-xl inline-flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <span>View Jobs</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
-
-            {funnel.scannedQueries.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-28 overflow-y-auto pr-0.5">
-                {funnel.scannedQueries.map((item, idx) => (
-                  <div
-                    key={`${item.source}-${item.query}-${idx}`}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-[#D6D5E3]/80 text-[11px] animate-fadeIn"
-                  >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <Globe className="w-3 h-3 text-[#24195D] shrink-0" />
-                      <span className="font-semibold text-slate-700 truncate">{item.query}</span>
-                    </div>
-                    <span className="font-mono text-[10px] font-bold text-[#24195D] bg-[#E7E6ED] px-1.5 py-0.5 rounded shrink-0">
-                      +{item.count}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-lg bg-white/80 border border-[#D6D5E3]/70 p-3 flex items-center justify-between text-[11px] text-slate-500">
-                <span>
-                  {isRunning
-                    ? 'Querying external job feeds (LinkedIn / Indeed / Remotive)...'
-                    : 'All raw listings collected before rule filtering appear here.'}
-                </span>
-                {isRunning && <RefreshCw className="w-3.5 h-3.5 text-[#24195D] animate-spin shrink-0" />}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Animated Flow Connector */}
-        <div className="flex justify-center -my-1">
-          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#F2F3F7] border border-[#D6D5E3] text-[10px] font-semibold text-slate-500">
-            <ArrowDown className={`w-3 h-3 text-[#24195D] ${isRunning ? 'animate-bounce' : ''}`} />
-            <span>Filtering {funnel.totalFetched} raw listings through validation gates</span>
-          </div>
-        </div>
-
-        {/* Flow Step 3: Gate-by-Gate Validation Waterfall */}
-        <div
-          className={`rounded-xl border p-4 transition-all ${
-            isStageActive(2)
-              ? 'border-[#24195D] bg-[#E7E6ED]/30 shadow-xs'
-              : 'border-[#D6D5E3] bg-white'
-          }`}
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3.5">
-            <div className="flex items-center gap-2.5">
-              <FlowStepBadge
-                stepNum="3"
-                active={isStageActive(2)}
-                done={isStageDone(2)}
-                failed={isStageFailed(2)}
-              />
-              <div>
-                <h5 className="text-xs font-bold text-[#1F1952]">Rule-by-Rule Validation Funnel</h5>
-                <p className="text-[10px] text-slate-500">
-                  Every mismatch removed automatically so you never waste time applying to wrong jobs
-                </p>
-              </div>
-            </div>
-            <div className="flex items-baseline gap-1.5 self-end sm:self-center">
-              <strong className="text-2xl font-extrabold text-slate-800 tabular-nums">
-                {funnel.rejectedCount !== undefined ? funnel.rejectedCount : 0}
-              </strong>
-              <span className="text-[11px] text-slate-500">
-                filtered out{funnel.duplicatesSkipped > 0 ? ` · ${funnel.duplicatesSkipped} dupes` : ''}
-              </span>
-            </div>
-          </div>
-
-          {breakdownItems.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-              {breakdownItems.map((b) => {
-                const share = Math.max(4, Math.min(100, Math.round((b.count / totalForRatio) * 100)));
-                return (
-                  <div
-                    key={b.key}
-                    className="rounded-lg bg-[#F2F3F7]/80 border border-[#D6D5E3]/80 p-2.5 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-800">
-                        <span className={`w-2 h-2 rounded-full ${b.dot}`} />
-                        <span>{`${b.label}: ${b.count}`}</span>
-                      </span>
-                      <span className="text-[10px] font-mono text-slate-400">{share}%</span>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-white overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${b.barColor}`}
-                        style={{ width: `${share}%` }}
-                      />
-                    </div>
-                    <p className="text-[10px] text-slate-500 truncate">{b.desc}</p>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="text-[11px] text-slate-400 italic py-1">
-              Deduplication, Location, Work Mode, Experience Level, Date Window & Min Score filters run here.
-            </p>
-          )}
-
-          {/* Clean Conversion Ratio Bar */}
-          {funnel.totalFetched > 0 && (
-            <div className="mt-3.5 pt-3 border-t border-slate-100 space-y-1.5">
-              <div className="w-full h-2 rounded-full bg-[#F2F3F7] overflow-hidden flex border border-[#D6D5E3]/60">
-                {keptPct > 0 && (
-                  <div
-                    className="bg-[#24195D] transition-all duration-500"
-                    style={{ width: `${keptPct}%` }}
-                    title={`Kept: ${funnel.finalMatched}`}
-                  />
-                )}
-                {dupePct > 0 && (
-                  <div
-                    className="bg-[#9E9BB8] transition-all duration-500"
-                    style={{ width: `${dupePct}%` }}
-                    title={`Duplicates skipped: ${funnel.duplicatesSkipped}`}
-                  />
-                )}
-                {filteredPct > 0 && (
-                  <div
-                    className="bg-[#D6D5E3] transition-all duration-500"
-                    style={{ width: `${filteredPct}%` }}
-                    title={`Rule filtered: ${funnel.rejectedCount ?? 0}`}
-                  />
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-4 text-[10px] font-medium text-slate-500">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#24195D]" />
-                  Kept ({keptPct}%)
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#D6D5E3]" />
-                  Filtered by Rules ({filteredPct}%)
-                </span>
-                {funnel.duplicatesSkipped > 0 && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#9E9BB8]" />
-                    Duplicates Removed ({dupePct}%)
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Animated Flow Connector */}
-        <div className="flex justify-center -my-1">
-          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#E7E6ED] border border-[#C4C7D8] text-[10px] font-semibold text-[#1F1952]">
-            <ArrowDown className={`w-3 h-3 text-[#24195D] ${isRunning ? 'animate-bounce' : ''}`} />
-            <span>3-Layer CV Scoring & Final Top-N Selection</span>
-          </div>
-        </div>
-
-        {/* Flow Step 4 & 5: Decision & Final Ranked Result Card (10% Accent Spotlight) */}
-        <div className="rounded-xl bg-[#24195D] text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm shadow-[#24195D]/15">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-              <Sparkles className="w-4 h-4 text-white" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-white/75">
-                  Step 4 & 5 · Final Decision & Ranked Matches
-                </span>
-                {funnel.topPick?.score && (
-                  <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-bold text-white">
-                    Best Fit {funnel.topPick.score}%
-                  </span>
-                )}
-              </div>
-              <p className="text-xs sm:text-sm font-semibold text-white leading-relaxed mt-1 break-words">
-                {funnel.decisionEvent?.message ||
-                  (isRunning
-                    ? 'Scoring qualified matches against your CV skills & selecting Top ranked openings...'
-                    : 'Your verified Top matches will be ranked and summarized here.')}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
-            <div className="text-right">
-              <div className="text-2xl font-extrabold text-white tabular-nums leading-none">
-                {funnel.finalMatched}
-              </div>
-              <span className="text-[10px] text-white/75">top selected</span>
-            </div>
-            {!isRunning && (hasEverRun || jobsCount > 0) && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('jobs')}
-                className="px-3.5 py-2 bg-white hover:bg-[#F2F3F7] text-[#1F1952] font-bold text-xs rounded-xl inline-flex items-center gap-1 transition-colors cursor-pointer"
-              >
-                <span>Open Jobs</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            )}
           </div>
         </div>
       </div>
 
-      {/* 3. Recent Runs & Collapsible Technical Log */}
+      {/* Minimal Bottom Strip: Recent Runs + Optional Technical Log */}
       <div className="bg-white rounded-2xl border border-[#D6D5E3] shadow-xs overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <div className="px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-800">Run History</span>
-            <span className="px-1.5 py-0.5 rounded-md bg-[#F2F3F7] text-[10px] font-mono font-semibold text-slate-500">
-              {runHistory.length}
-            </span>
+            <span className="text-xs font-bold text-slate-800">Recent Runs</span>
+            <span className="text-[11px] font-mono text-slate-400">({runHistory.length})</span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => fetchRunsAndLogs()}
-              className="text-[11px] font-semibold text-slate-500 hover:text-[#24195D] inline-flex items-center gap-1 cursor-pointer transition-colors"
+              className="text-[11px] font-semibold text-slate-500 hover:text-[#24195D] inline-flex items-center gap-1 cursor-pointer"
             >
               <RefreshCw className={`w-3 h-3 ${isRunning ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
             </button>
             <button
               type="button"
-              onClick={() => setShowRawLogs((prev) => !prev)}
-              className="px-2.5 py-1 rounded-lg bg-[#F2F3F7] hover:bg-[#E7E6ED] border border-[#D6D5E3] text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              onClick={() => setShowLogs((prev) => !prev)}
+              className="px-2.5 py-1 rounded-lg bg-[#F2F3F7] hover:bg-[#E7E6ED] border border-[#D6D5E3] text-[11px] font-semibold text-slate-600 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Terminal className="w-3 h-3 text-[#24195D]" />
-              <span>Technical Feed ({agentLogs.length})</span>
-              {showRawLogs ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+              <span>Logs ({agentLogs.length})</span>
+              {showLogs ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
             </button>
           </div>
         </div>
 
-        {/* Horizontal/Grid Run History Pills */}
-        <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="p-3.5 flex flex-wrap gap-2">
           {runHistory.length === 0 ? (
-            <div className="sm:col-span-2 lg:col-span-4 py-4 text-center text-xs text-slate-400">
-              No previous runs yet.
-            </div>
+            <span className="text-xs text-slate-400 px-2 py-1">No previous runs yet.</span>
           ) : (
-            runHistory.slice(0, 8).map((run) => {
+            runHistory.slice(0, 6).map((run) => {
               const isSelected = activeRun?.id === run.id;
               const statusUpper = String(run.status || '').toUpperCase();
               return (
@@ -886,50 +737,42 @@ export default function AgentExecutionTab({
                   type="button"
                   disabled={isRunning}
                   onClick={() => selectAgentRun && selectAgentRun(run)}
-                  className={`text-left px-3.5 py-2.5 rounded-xl border transition-all cursor-pointer disabled:cursor-not-allowed flex items-center justify-between gap-2 ${
+                  className={`px-3 py-2 rounded-xl border text-left transition-all cursor-pointer disabled:cursor-not-allowed flex items-center gap-2.5 ${
                     isSelected
-                      ? 'bg-[#E7E6ED]/70 border-[#24195D] shadow-2xs'
-                      : 'bg-[#F2F3F7]/60 border-[#D6D5E3] hover:bg-[#F2F3F7]'
+                      ? 'bg-[#E7E6ED]/80 border-[#24195D]'
+                      : 'bg-[#F2F3F7]/70 border-[#D6D5E3] hover:bg-[#F2F3F7]'
                   }`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
-                        statusUpper === 'COMPLETED'
-                          ? 'bg-[#24195D]'
-                          : statusUpper === 'FAILED'
-                          ? 'bg-rose-500'
-                          : 'bg-amber-500'
-                      }`}
-                    />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-800">
-                        {run.jobs_matched ?? 0} matched
-                      </div>
-                      <div className="text-[10px] text-slate-400 truncate">
-                        {run.started_at ? new Date(run.started_at).toLocaleString() : ''}
-                      </div>
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      statusUpper === 'COMPLETED'
+                        ? 'bg-[#24195D]'
+                        : statusUpper === 'FAILED'
+                        ? 'bg-rose-500'
+                        : 'bg-amber-500'
+                    }`}
+                  />
+                  <div>
+                    <div className="text-xs font-bold text-slate-800">{run.jobs_matched ?? 0} matched</div>
+                    <div className="text-[10px] text-slate-400">
+                      {run.started_at ? new Date(run.started_at).toLocaleString() : ''}
                     </div>
                   </div>
-                  <span className="px-1.5 py-0.5 rounded bg-white border border-[#D6D5E3] text-[10px] font-mono font-semibold text-slate-600 shrink-0">
-                    +{run.jobs_discovered ?? 0}
-                  </span>
                 </button>
               );
             })
           )}
         </div>
 
-        {/* Collapsible Developer Execution Feed */}
-        {showRawLogs && (
-          <div ref={logContainerRef} className="border-t border-slate-100 divide-y divide-slate-100 max-h-64 overflow-y-auto bg-[#F2F3F7]/40">
+        {showLogs && (
+          <div ref={logContainerRef} className="border-t border-slate-100 divide-y divide-slate-100 max-h-60 overflow-y-auto bg-[#F2F3F7]/40">
             {agentLogs.length === 0 ? (
               <div className="p-6 text-center text-xs text-slate-400">No logs recorded yet.</div>
             ) : (
               agentLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="px-5 py-2 text-xs flex items-start justify-between gap-3 hover:bg-white/80 transition-colors"
+                  className="px-5 py-2 text-xs flex items-start justify-between gap-3 hover:bg-white/80"
                 >
                   <div className="flex items-start gap-2.5 min-w-0">
                     <span

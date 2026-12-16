@@ -65,6 +65,29 @@ pre,
   }
 }
 
+@keyframes flowPulseY {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(250%);
+    opacity: 0;
+  }
+}
+
+@keyframes softBreathing {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(36, 25, 93, 0.16);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(36, 25, 93, 0);
+  }
+}
+
 .animate-fadeIn {
   animation: fadeIn 0.2s ease-out both;
 }
@@ -79,6 +102,14 @@ pre,
 
 .animate-flowBeam {
   animation: flowBeam 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-flowPulseY {
+  animation: flowPulseY 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-softBreathing {
+  animation: softBreathing 2s ease-in-out infinite;
 }
 
 /* Subtle custom scrollbars for pickers and execution logs */
