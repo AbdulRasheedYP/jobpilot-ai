@@ -1,8 +1,9 @@
+import re
 import uuid
 import math
 import hashlib
 import logging
-from typing import Optional, List, Dict, Any, Tuple, Callable
+from typing import Optional, List, Dict, Any, Tuple, Callable, Set
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_, desc, func, and_
 from fastapi import HTTPException, status
@@ -11,7 +12,7 @@ from backend.app.models.job_match import JobMatch
 from backend.app.models.saved_job import SavedJob
 from backend.app.models.application import Application
 from backend.app.models.user_profile import UserProfile
-from backend.app.schemas.job import JobSourceCreate, JobSourceUpdate, JobSyncResponse, JobResponse
+from backend.app.schemas.job import JobSourceCreate, JobSourceUpdate, JobSyncResponse
 from backend.app.adapters.sources import get_source_adapter
 from backend.app.adapters.sources.base import normalize_url, is_valid_external_job_url
 
@@ -319,6 +320,39 @@ async def ingest_jobs_from_source(
     )
 
 
+def _normalize_dedup_text(value: Optional[str]) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", (value or "").lower())).strip()
+
+
+def _job_fingerprint(company_name: Optional[str], title: Optional[str]) -> Optional[Tuple[str, str]]:
+    """Build normalized (company, title) key to eliminate cross-source and cross-run duplicates."""
+    c_norm = _normalize_dedup_text(company_name)
+    t_norm = _normalize_dedup_text(title)
+    if not c_norm or not t_norm or c_norm in {"unknown", "unknown company", "unlock employer"}:
+        return None
+    return (c_norm, t_norm)
+
+
+def _load_user_seen_keys(db: Session, user_id: uuid.UUID) -> Tuple[Set[str], Set[Tuple[str, str]]]:
+    """Collect canonical URLs and (company, title) fingerprints already matched or applied by this user."""
+    seen_urls: Set[str] = set()
+    seen_fps: Set[Tuple[str, str]] = set()
+    rows = (
+        db.query(Job.canonical_url, Job.company_name, Job.title)
+        .outerjoin(JobMatch, and_(JobMatch.job_id == Job.id, JobMatch.user_profile_id == user_id))
+        .outerjoin(Application, and_(Application.job_id == Job.id, Application.user_profile_id == user_id))
+        .filter(or_(JobMatch.id.isnot(None), Application.id.isnot(None)))
+        .all()
+    )
+    for canon_url, company_name, title in rows:
+        if canon_url:
+            seen_urls.add(canon_url)
+        fp = _job_fingerprint(company_name, title)
+        if fp:
+            seen_fps.add(fp)
+    return seen_urls, seen_fps
+
+
 async def discover_and_ingest_concurrent(
     db: Session,
     sources: List[JobSource],
@@ -383,7 +417,10 @@ async def discover_and_ingest_concurrent(
         validator_fn = validate_fetched_payload_for_candidate
 
     scored_qualified: List[Tuple[float, JobSource, Any]] = []
-    seen_canon = set()
+    if user is not None:
+        seen_canon, seen_fps = _load_user_seen_keys(db, user.id)
+    else:
+        seen_canon, seen_fps = set(), set()
     total_fetched = 0
     rejected_count = 0
 
@@ -410,6 +447,9 @@ async def discover_and_ingest_concurrent(
                 canon_url = payload.canonical_url or normalize_url(payload.application_url)
                 if canon_url in seen_canon:
                     continue
+                fp = _job_fingerprint(getattr(payload, "company_name", None), getattr(payload, "title", None))
+                if fp and fp in seen_fps:
+                    continue
 
                 if validator_fn is not None:
                     is_qualified, match_score, _ = validator_fn(user, pref, src.code, src.id, payload)
@@ -420,6 +460,8 @@ async def discover_and_ingest_concurrent(
                     match_score = 0.0
 
                 seen_canon.add(canon_url)
+                if fp:
+                    seen_fps.add(fp)
                 scored_qualified.append((match_score, src, payload))
 
         if on_wave_progress is not None:
@@ -547,70 +589,41 @@ def list_jobs(
             query=query,
         )
 
-        total = q.count()
-        pages = math.ceil(total / size) if total > 0 else 1
         offset = (page - 1) * size
         if sort_by == "match_score":
-            q = q.order_by(JobMatch.overall_score.desc().nullslast(), Job.created_at.desc())
+            q = q.order_by(JobMatch.overall_score.desc().nullslast(), JobMatch.created_at.desc().nullslast(), Job.created_at.desc())
         else:
             q = q.order_by(desc(Job.created_at))
 
-        results = q.offset(offset).limit(size).all()
-
-        unlock_limit: Optional[int] = None
         if validated_only:
-            from backend.app.services.billing_service import get_plan_limits
-            unlock_limit = get_plan_limits(user)["jobs_per_run_limit"]
+            all_rows = q.all()
+            unique_items = []
+            seen_urls: Set[str] = set()
+            seen_fps: Set[Tuple[str, str]] = set()
+            for job_item, match_item, app_item, saved_item in all_rows:
+                canon = job_item.canonical_url
+                if canon and canon in seen_urls:
+                    continue
+                fp = _job_fingerprint(job_item.company_name, job_item.title)
+                if fp and fp in seen_fps:
+                    continue
+                if canon:
+                    seen_urls.add(canon)
+                if fp:
+                    seen_fps.add(fp)
+                unique_items.append(_attach_user_match_context(job_item, match_item, app_item, saved_item))
 
-        items = []
-        for idx, (job_item, match_item, app_item, saved_item) in enumerate(results):
-            enriched = _attach_user_match_context(job_item, match_item, app_item, saved_item)
-            global_rank = offset + idx
-            if (
-                validated_only
-                and unlock_limit is not None
-                and global_rank >= unlock_limit
-                and not app_item
-                and not saved_item
-            ):
-                # Build an immutable locked DTO copy so DB job rows are never mutated
-                items.append(
-                    JobResponse(
-                        id=enriched.id,
-                        source_id=enriched.source_id,
-                        source_name=enriched.source_name,
-                        external_id=enriched.external_id,
-                        company_name="Unlock Employer",
-                        title=enriched.title,
-                        description="High-match opening validated for your CV. Upgrade to Sprint Pack or Pro to reveal the employer and official apply link.",
-                        location=enriched.location,
-                        is_remote=enriched.is_remote,
-                        employment_type=enriched.employment_type,
-                        experience_level=enriched.experience_level,
-                        salary_min=enriched.salary_min,
-                        salary_max=enriched.salary_max,
-                        currency=enriched.currency,
-                        skills_required=enriched.skills_required or [],
-                        application_url="",
-                        canonical_url="",
-                        posted_at=enriched.posted_at,
-                        is_active=enriched.is_active,
-                        match_score=enriched.match_score,
-                        eligibility_passed=enriched.eligibility_passed,
-                        decision_reasons=enriched.decision_reasons or [],
-                        matched_skills=enriched.matched_skills or [],
-                        missing_skills=enriched.missing_skills or [],
-                        score_breakdown=enriched.score_breakdown or {},
-                        validation_steps=enriched.validation_steps or [],
-                        is_applied=False,
-                        is_saved=False,
-                        is_locked=True,
-                        locked_reason=f"Top {unlock_limit} unlocked on your current plan",
-                        created_at=enriched.created_at,
-                    )
-                )
-            else:
-                items.append(enriched)
+            total = len(unique_items)
+            pages = math.ceil(total / size) if total > 0 else 1
+            return unique_items[offset : offset + size], total, pages
+
+        total = q.count()
+        pages = math.ceil(total / size) if total > 0 else 1
+        results = q.offset(offset).limit(size).all()
+        items = [
+            _attach_user_match_context(job_item, match_item, app_item, saved_item)
+            for job_item, match_item, app_item, saved_item in results
+        ]
         return items, total, pages
 
     q = db.query(Job).options(joinedload(Job.source)).filter(Job.is_active == True)

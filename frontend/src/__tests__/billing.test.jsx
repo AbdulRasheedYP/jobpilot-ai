@@ -60,20 +60,19 @@ describe('Billing Plans & Locked Teaser Cards', () => {
     expect(screen.getByText("Today's free run is used.")).toBeInTheDocument();
   });
 
-  it('renders locked job teaser cards with Unlock CTA', () => {
-    const openUpgrade = vi.fn();
+  it('renders unlocked validated job cards cleanly without locked teaser CTA', () => {
     const jobs = [
       {
-        id: 'job-locked-1',
+        id: 'job-open-1',
         title: 'Python Developer',
-        company_name: 'Unlock Employer',
+        company_name: 'Acme Global',
         location: 'Remote',
         match_score: 88,
         skills_required: ['Python'],
         validation_steps: [],
         decision_reasons: [],
-        is_locked: true,
-        application_url: '',
+        is_locked: false,
+        application_url: 'https://acme.example.com/apply',
       },
     ];
 
@@ -86,13 +85,11 @@ describe('Billing Plans & Locked Teaser Cards', () => {
         setActiveTab={vi.fn()}
         validatedOnly={true}
         onToggleValidatedOnly={vi.fn()}
-        lockedJobsCount={1}
-        onOpenUpgrade={openUpgrade}
       />
     );
 
-    const unlockBtn = screen.getByRole('button', { name: /Unlock Employer & Apply/i });
-    fireEvent.click(unlockBtn);
-    expect(openUpgrade).toHaveBeenCalled();
+    expect(screen.getByText('Acme Global')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Apply on Official Link/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Unlock Employer & Apply/i })).not.toBeInTheDocument();
   });
 });

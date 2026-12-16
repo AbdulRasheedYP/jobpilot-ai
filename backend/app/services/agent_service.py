@@ -519,7 +519,9 @@ async def execute_agent_cycle(
         _fail_run(db, run, str(exc.detail), stage="INIT")
         raise
 
-    cycle_limit = limit or 25
+    from backend.app.services.billing_service import get_plan_limits
+    plan_job_limit = get_plan_limits(user)["jobs_per_run_limit"]
+    cycle_limit = min(int(limit), plan_job_limit) if limit else plan_job_limit
     priority_job_ids: List[uuid.UUID] = []
     discovery_executed = False
     try:

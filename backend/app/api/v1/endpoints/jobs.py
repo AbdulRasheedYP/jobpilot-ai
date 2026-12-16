@@ -55,7 +55,6 @@ def get_jobs(
     if validated_only:
         from backend.app.services.billing_service import get_plan_limits
         unlocked_limit = get_plan_limits(current_user)["jobs_per_run_limit"]
-        locked_count = max(0, total - unlocked_limit)
     return JobListResponse(
         items=items,
         total=total,

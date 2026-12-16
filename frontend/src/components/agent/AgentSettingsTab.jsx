@@ -289,11 +289,11 @@ export default function AgentSettingsTab({
           <div className="space-y-2 text-xs pt-2 border-t border-slate-100">
             <div className="flex items-center justify-between">
               <label className="font-bold text-slate-800">Max Validated Jobs / Run</label>
-              <span className="text-[11px] text-slate-400">Early-stops waves</span>
+              <span className="text-[11px] text-slate-400">Free: Top 10 • Pro: Top 15</span>
             </div>
-            <div className="grid grid-cols-4 gap-2">
-              {[10, 20, 25, 50].map((cap) => {
-                const active = (Number(prefForm.max_results) || 25) === cap;
+            <div className="grid grid-cols-3 gap-2">
+              {[5, 10, 15].map((cap) => {
+                const active = (Number(prefForm.max_results) || 10) === cap;
                 return (
                   <button
                     key={cap}
@@ -305,7 +305,7 @@ export default function AgentSettingsTab({
                         : 'bg-[#F2F3F7] border-[#D6D5E3] text-slate-600 hover:bg-slate-100'
                     }`}
                   >
-                    Top {cap}
+                    Top {cap}{cap === 15 ? ' (Pro)' : ''}
                   </button>
                 );
               })}

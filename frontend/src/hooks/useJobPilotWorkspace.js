@@ -39,7 +39,7 @@ const INITIAL_PREF_FORM = {
   experience_levels: ['fresher', 'junior'],
   min_match_score: 65,
   posted_within_days: 7,
-  max_results: 25,
+  max_results: 15,
 };
 
 const INITIAL_META_OPTIONS = {
@@ -352,7 +352,7 @@ export function useJobPilotWorkspace(showToast) {
           experience_levels: Array.isArray(data?.experience_levels) && data.experience_levels.length ? data.experience_levels : ['fresher', 'junior'],
           min_match_score: data?.min_match_score != null ? data.min_match_score : 65,
           posted_within_days: data?.posted_within_days != null ? data.posted_within_days : 7,
-          max_results: prev?.max_results || 25,
+          max_results: prev?.max_results || 15,
         }));
       }
     } catch (e) {
@@ -633,7 +633,7 @@ export function useJobPilotWorkspace(showToast) {
         method: 'POST',
         body: JSON.stringify({
           run_type: 'FULL_CYCLE',
-          limit: Number(prefForm.max_results) || 25,
+          limit: Number(prefForm.max_results) || 15,
           background: true,
         }),
       });

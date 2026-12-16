@@ -119,93 +119,137 @@ async def test_daily_run_quota_ignores_failed_runs_and_uses_extra_credits(
 
 
 @pytest.mark.asyncio
-async def test_free_plan_unlocks_top_10_jobs_and_masks_bonus_teasers(
+async def test_per_run_caps_top_10_free_and_top_15_pro_with_cross_run_dedup(
     async_client: AsyncClient, auth_headers: dict, test_user: UserProfile, db_session
 ):
+    from backend.app.adapters.sources.base import JobPayload
+    from backend.app.services.job_service import discover_and_ingest_concurrent, list_jobs
+    from backend.app.services.preference_service import get_or_create_preferences
+    from backend.app.services.matching_engine import batch_evaluate_jobs
+
+    test_user.skills = ["Python", "FastAPI", "PostgreSQL"]
+    db_session.commit()
+
     await async_client.put(
         "/api/v1/preferences",
         headers=auth_headers,
         json={
             "target_roles": ["Python Developer"],
             "target_countries": ["Remote"],
-            "min_match_score": 60,
+            "work_modes": ["remote", "onsite"],
+            "experience_levels": ["fresher", "junior"],
+            "min_match_score": 50,
+            "posted_within_days": 7,
         },
     )
+    pref = get_or_create_preferences(db_session, test_user.id)
 
     source = JobSource(
         id=uuid.uuid4(),
-        name="Remotive Test",
-        code="remotive_quota_test",
-        adapter_class="RemotiveAdapter",
+        name="JSearch Test",
+        code="jsearch_cap_test",
+        adapter_class="JSearchAdapter",
         is_enabled=True,
     )
     db_session.add(source)
-    db_session.flush()
-
-    for idx in range(12):
-        job = Job(
-            id=uuid.uuid4(),
-            source_id=source.id,
-            external_id=f"qjob-{idx}",
-            company_name=f"Real Company {idx}",
-            title=f"Python Engineer #{idx}",
-            description="Great backend role",
-            raw_payload={},
-            location="Remote",
-            is_remote=True,
-            skills_required=["Python"],
-            application_url=f"https://careers{idx}.example.org/apply",
-            canonical_url=f"https://careers{idx}.example.org/apply",
-            is_active=True,
-        )
-        db_session.add(job)
-        db_session.flush()
-        match = JobMatch(
-            id=uuid.uuid4(),
-            job_id=job.id,
-            user_profile_id=test_user.id,
-            overall_score=float(95 - idx),
-            eligibility_passed=True,
-            decision_reasons=[],
-            eligibility_details={"validation_steps": [], "reasons": []},
-            score_breakdown={},
-            matched_skills=["Python"],
-            missing_skills=[],
-        )
-        db_session.add(match)
     db_session.commit()
 
-    # On Free plan -> Top 10 unlocked, #11 & #12 masked cleanly
-    free_resp = await async_client.get(
-        "/api/v1/jobs?page=1&size=50&validated_only=true", headers=auth_headers
-    )
-    assert free_resp.status_code == 200
-    payload = free_resp.json()
-    assert payload["total"] == 12
-    assert payload["unlocked_limit"] == 10
-    assert payload["locked_count"] == 2
-    assert sum(1 for j in payload["items"] if not j["is_locked"]) == 10
-    assert sum(1 for j in payload["items"] if j["is_locked"]) == 2
-    locked_item = next(j for j in payload["items"] if j["is_locked"])
-    assert locked_item["company_name"] == "Unlock Employer"
-    assert locked_item["application_url"] == ""
+    def make_payload(idx: int, domain: str = "careers", extra_skills=None):
+        url = f"https://{domain}{idx}.acmelabs.io/jobs/python-{idx}"
+        return JobPayload(
+            external_id=f"ext-{domain}-{idx}",
+            company_name=f"Acme Labs {idx}",
+            title=f"Python Developer Role {idx}",
+            description="Python FastAPI backend engineering role.",
+            location="Remote",
+            is_remote=True,
+            experience_level="junior",
+            skills_required=extra_skills if extra_skills is not None else ["Python", "FastAPI"],
+            application_url=url,
+            canonical_url=url,
+            posted_at=datetime.now(timezone.utc) - timedelta(days=1),
+            raw_payload={},
+        )
 
-    # Verify DB job record itself was NEVER mutated
-    db_job = db_session.query(Job).filter(Job.id == uuid.UUID(locked_item["id"])).first()
-    assert db_job.company_name.startswith("Real Company")
+    # Run 1 (Free plan -> 18 candidates, must compare and persist ONLY Top 10)
+    run1_batch = [
+        make_payload(i, extra_skills=["Python"] if i < 8 else ["Python", "FastAPI", "PostgreSQL"])
+        for i in range(18)
+    ]
 
-    # On Pro plan -> all 12 unlocked
+    mock_adapter = MagicMock()
+    mock_adapter.fetch_jobs = AsyncMock(return_value=run1_batch)
+
+    with patch("backend.app.services.job_service.get_source_adapter", return_value=mock_adapter):
+        _, new_r1, _, touched_r1 = await discover_and_ingest_concurrent(
+            db=db_session,
+            sources=[source],
+            search_terms=["Python Developer"],
+            locations=["Remote"],
+            user=test_user,
+            pref=pref,
+            max_qualified_limit=10,
+        )
+    assert new_r1 == 10
+    assert len(touched_r1) == 10
+    batch_evaluate_jobs(db_session, test_user, priority_job_ids=touched_r1, strict_priority_only=True)
+
+    resp1 = await async_client.get("/api/v1/jobs?page=1&size=50&validated_only=true", headers=auth_headers)
+    assert resp1.status_code == 200
+    d1 = resp1.json()
+    assert d1["total"] == 10
+    assert d1["locked_count"] == 0
+    assert all(not item["is_locked"] for item in d1["items"])
+    # Higher-scored jobs (idx >= 8 with FastAPI+PostgreSQL) must beat lower-scored idx < 8
+    top_companies = {item["company_name"] for item in d1["items"]}
+    assert "Acme Labs 17" in top_companies
+
+    # Run 2: repeat Run 1 URL + same (company, title) on a different URL + 4 genuinely new jobs
+    duplicate_same_url = make_payload(17, domain="careers")
+    duplicate_diff_url = make_payload(16, domain="mirror")  # Same Acme Labs 16 + Python Developer Role 16!
+    brand_new_jobs = [make_payload(i, domain="fresh") for i in range(100, 104)]
+    mock_adapter.fetch_jobs = AsyncMock(return_value=[duplicate_same_url, duplicate_diff_url] + brand_new_jobs)
+
+    with patch("backend.app.services.job_service.get_source_adapter", return_value=mock_adapter):
+        _, new_r2, _, touched_r2 = await discover_and_ingest_concurrent(
+            db=db_session,
+            sources=[source],
+            search_terms=["Python Developer"],
+            locations=["Remote"],
+            user=test_user,
+            pref=pref,
+            max_qualified_limit=10,
+        )
+    assert new_r2 == 4
+    assert len(touched_r2) == 4
+    batch_evaluate_jobs(db_session, test_user, priority_job_ids=touched_r2, strict_priority_only=True)
+
+    # Upgrade to Pro plan -> max 15 per run
     test_user.plan_tier = "pro"
     test_user.plan_expires_at = datetime.now(timezone.utc) + timedelta(days=30)
     db_session.commit()
 
-    pro_resp = await async_client.get(
-        "/api/v1/jobs?page=1&size=50&validated_only=true", headers=auth_headers
-    )
-    assert pro_resp.status_code == 200
-    pro_data = pro_resp.json()
-    assert pro_data["locked_count"] == 0
-    assert all(not j["is_locked"] for j in pro_data["items"])
+    run3_batch = [make_payload(i, domain="pro") for i in range(200, 222)]
+    mock_adapter.fetch_jobs = AsyncMock(return_value=run3_batch)
+    with patch("backend.app.services.job_service.get_source_adapter", return_value=mock_adapter):
+        _, new_r3, _, touched_r3 = await discover_and_ingest_concurrent(
+            db=db_session,
+            sources=[source],
+            search_terms=["Python Developer"],
+            locations=["Remote"],
+            user=test_user,
+            pref=pref,
+            max_qualified_limit=15,
+        )
+    assert new_r3 == 15
+    assert len(touched_r3) == 15
+
+    # Verify zero duplicate (company_name, title) pairs in user's validated list
+    items, total, _ = list_jobs(db=db_session, user=test_user, page=1, size=100, validated_only=True)
+    fps = [(it.company_name, it.title) for it in items]
+    assert len(fps) == len(set(fps))
+    assert total == 14  # 10 from Run1 + 4 new from Run2 (Run3 not evaluated into JobMatch yet)
+
 
 
 @pytest.mark.asyncio
@@ -269,7 +313,7 @@ async def test_razorpay_checkout_order_and_signature_verification(
     assert verified["plan_tier"] == "sprint"
     assert verified["extra_run_credits"] == 10
     assert verified["cv_limit"] == 7
-    assert verified["jobs_per_run_limit"] == 25
+    assert verified["jobs_per_run_limit"] == 10
 
     # Idempotent replay does NOT double-credit
     replay_verify = await async_client.post(
