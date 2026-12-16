@@ -95,6 +95,7 @@ export function useJobPilotWorkspace(showToast) {
   isRunningRef.current = isRunning;
   const [uploadingResume, setUploadingResume] = useState(false);
   const [cvSyncStage, setCvSyncStage] = useState('idle'); // 'idle' | 'uploading' | 'done'
+  const [switchingResumeId, setSwitchingResumeId] = useState(null);
   const [selectedResume, setSelectedResume] = useState(null);
 
   const [profileForm, setProfileForm] = useState(INITIAL_PROFILE_FORM);
@@ -367,7 +368,10 @@ export function useJobPilotWorkspace(showToast) {
         const list = Array.isArray(data) ? data : [];
         setResumes(list);
         if (list.length > 0) {
-          setSelectedResume(list[0]);
+          const active = list.find((r) => r.parsed_facts?.is_active) || list[0];
+          setSelectedResume(active);
+        } else {
+          setSelectedResume(null);
         }
       }
     } catch (e) {
@@ -470,9 +474,12 @@ export function useJobPilotWorkspace(showToast) {
           await authFetch(`/resumes/${data.id}/confirm`, {
             method: 'PUT',
             body: JSON.stringify({
-              confirmed_skills: Array.isArray(facts.skills) ? facts.skills : [],
-              confirmed_education: Array.isArray(facts.education) ? facts.education : [],
-              confirmed_experience: Array.isArray(facts.experience) ? facts.experience : [],
+              confirmed_skills:
+                facts.confirmed_skills || facts.extracted_skills || facts.skills || [],
+              confirmed_education:
+                facts.confirmed_education || facts.extracted_education || facts.education || [],
+              confirmed_experience:
+                facts.confirmed_experience || facts.extracted_experience || facts.experience || [],
             }),
           }).catch(() => null);
         }
@@ -495,6 +502,28 @@ export function useJobPilotWorkspace(showToast) {
     } finally {
       setUploadingResume(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleActivateResume = async (resume) => {
+    if (!resume?.id || switchingResumeId) return;
+    setSwitchingResumeId(resume.id);
+    try {
+      const res = await authFetch(`/resumes/${resume.id}/activate`, { method: 'POST' });
+      if (res && res.ok) {
+        const updated = await res.json();
+        setSelectedResume(updated);
+        setCvSyncStage('done');
+        await Promise.all([fetchResumes(), fetchProfile(), fetchPreferences()]);
+        showToast(`Switched active CV to ${resume.file_name}.`, 'success');
+      } else {
+        const err = await res?.json().catch(() => ({}));
+        showToast(extractErrorMessage(err, 'Failed to switch active CV.'), 'error');
+      }
+    } catch (err) {
+      showToast('Error switching CV: ' + err.message, 'error');
+    } finally {
+      setSwitchingResumeId(null);
     }
   };
 
@@ -897,6 +926,7 @@ export function useJobPilotWorkspace(showToast) {
     fileInputRef,
     uploadingResume,
     cvSyncStage,
+    switchingResumeId,
     selectedResume,
     setSelectedResume,
     profileForm,
@@ -925,6 +955,7 @@ export function useJobPilotWorkspace(showToast) {
     setPrefErrors,
     handleToggleValidatedOnly,
     handleUploadCV,
+    handleActivateResume,
     handleSaveProfile,
     handleSavePreferences,
     handleTriggerAgent,

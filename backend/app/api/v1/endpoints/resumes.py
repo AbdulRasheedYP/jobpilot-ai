@@ -80,6 +80,20 @@ def confirm_resume(
     )
 
 
+@router.post("/{resume_id}/activate", response_model=ResumeResponse)
+def activate_resume(
+    resume_id: uuid.UUID,
+    current_user: UserProfile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Switch the active CV and re-sync its extracted details onto UserProfile."""
+    return resume_service.activate_resume(
+        db=db,
+        resume_id=resume_id,
+        user=current_user,
+    )
+
+
 @router.delete("/{resume_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_resume(
     resume_id: uuid.UUID,

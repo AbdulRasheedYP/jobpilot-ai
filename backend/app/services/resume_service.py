@@ -18,6 +18,68 @@ def _ensure_dir(path: str):
     os.makedirs(path, exist_ok=True)
 
 
+def _apply_resume_facts_to_user(
+    db: Session,
+    user: UserProfile,
+    parsed_facts: dict,
+    prefer_confirmed: bool = False,
+) -> None:
+    """Sync structured CV facts onto UserProfile and JobPreference without hallucination."""
+    if parsed_facts.get("full_name") and isinstance(parsed_facts["full_name"], str) and parsed_facts["full_name"].strip():
+        user.full_name = parsed_facts["full_name"].strip()
+    # Keep account login email intact for isolation; store CV contact email in work_authorization metadata
+    if parsed_facts.get("email") and isinstance(parsed_facts["email"], str) and parsed_facts["email"].strip():
+        auth_meta = dict(user.work_authorization or {})
+        auth_meta["contact_email"] = parsed_facts["email"].strip()
+        user.work_authorization = auth_meta
+    if parsed_facts.get("phone") and isinstance(parsed_facts["phone"], str) and parsed_facts["phone"].strip():
+        user.phone = parsed_facts["phone"].strip()
+    if parsed_facts.get("current_location") and isinstance(parsed_facts["current_location"], str) and parsed_facts["current_location"].strip():
+        user.current_location = parsed_facts["current_location"].strip()
+
+    raw_skills = (
+        (parsed_facts.get("confirmed_skills") if prefer_confirmed else None)
+        or parsed_facts.get("extracted_skills")
+        or []
+    )
+    if isinstance(raw_skills, list):
+        new_skills = []
+        for s in raw_skills:
+            if isinstance(s, dict):
+                s = s.get("name") or s.get("skill") or str(s)
+            if not isinstance(s, str) or not s.strip():
+                continue
+            s_clean = s.strip()
+            if not any(isinstance(cs, str) and cs.lower() == s_clean.lower() for cs in new_skills):
+                new_skills.append(s_clean)
+        user.skills = new_skills
+
+    raw_edu = (
+        (parsed_facts.get("confirmed_education") if prefer_confirmed else None)
+        or parsed_facts.get("extracted_education")
+    )
+    if isinstance(raw_edu, list):
+        user.education = raw_edu
+
+    raw_exp = (
+        (parsed_facts.get("confirmed_experience") if prefer_confirmed else None)
+        or parsed_facts.get("extracted_experience")
+    )
+    if isinstance(raw_exp, list):
+        user.experience = raw_exp
+
+    if isinstance(parsed_facts.get("extracted_languages"), list) and parsed_facts["extracted_languages"]:
+        user.languages = parsed_facts["extracted_languages"]
+
+    from backend.app.services.preference_service import get_or_create_preferences
+    pref = get_or_create_preferences(db=db, user_id=user.id)
+    inferred_roles = parsed_facts.get("inferred_target_roles") or []
+    if isinstance(inferred_roles, list) and inferred_roles:
+        clean_roles = [r.strip() for r in inferred_roles if isinstance(r, str) and r.strip()]
+        if clean_roles:
+            pref.target_roles = clean_roles
+
+
 async def save_and_parse_resume(
     db: Session,
     user: UserProfile,
@@ -71,48 +133,14 @@ async def save_and_parse_resume(
     text = extract_text_from_file(content, file_type=ext)
     parsed_facts = await extract_facts_with_llm(text)
 
-    if parsed_facts.get("full_name") and isinstance(parsed_facts["full_name"], str) and parsed_facts["full_name"].strip():
-        user.full_name = parsed_facts["full_name"].strip()
-    # Keep account login email intact for multi-user SaaS isolation; store CV contact email in work_authorization metadata
-    if parsed_facts.get("email") and isinstance(parsed_facts["email"], str) and parsed_facts["email"].strip():
-        auth_meta = dict(user.work_authorization or {})
-        auth_meta["contact_email"] = parsed_facts["email"].strip()
-        user.work_authorization = auth_meta
-    if parsed_facts.get("phone") and isinstance(parsed_facts["phone"], str) and parsed_facts["phone"].strip():
-        user.phone = parsed_facts["phone"].strip()
-    if parsed_facts.get("current_location") and isinstance(parsed_facts["current_location"], str) and parsed_facts["current_location"].strip():
-        user.current_location = parsed_facts["current_location"].strip()
+    _apply_resume_facts_to_user(db=db, user=user, parsed_facts=parsed_facts, prefer_confirmed=False)
 
-    extracted_skills = parsed_facts.get("extracted_skills") or []
-    if isinstance(extracted_skills, list):
-        new_skills = []
-        for s in extracted_skills:
-            if isinstance(s, dict):
-                s = s.get("name") or s.get("skill") or str(s)
-            if not isinstance(s, str) or not s.strip():
-                continue
-            s_clean = s.strip()
-            if not any(isinstance(cs, str) and cs.lower() == s_clean.lower() for cs in new_skills):
-                new_skills.append(s_clean)
-        user.skills = new_skills
-
-    if isinstance(parsed_facts.get("extracted_education"), list):
-        user.education = parsed_facts["extracted_education"]
-
-    if isinstance(parsed_facts.get("extracted_experience"), list):
-        user.experience = parsed_facts["extracted_experience"]
-
-    if isinstance(parsed_facts.get("extracted_languages"), list) and parsed_facts["extracted_languages"]:
-        user.languages = parsed_facts["extracted_languages"]
-
-    # Update or initialize JobPreference strictly with inferred target roles from CV heading
-    from backend.app.services.preference_service import get_or_create_preferences
-    pref = get_or_create_preferences(db=db, user_id=user.id)
-    inferred_roles = parsed_facts.get("inferred_target_roles") or []
-    if isinstance(inferred_roles, list) and inferred_roles:
-        clean_roles = [r.strip() for r in inferred_roles if isinstance(r, str) and r.strip()]
-        if clean_roles:
-            pref.target_roles = clean_roles
+    # Mark previous resumes inactive so the newly uploaded resume is active
+    for existing in db.query(Resume).filter(Resume.user_profile_id == user.id).all():
+        facts_copy = dict(existing.parsed_facts or {})
+        if facts_copy.get("is_active"):
+            facts_copy["is_active"] = False
+            existing.parsed_facts = facts_copy
 
     # Clear stale job matches from previous CV so candidate profile is evaluated cleanly
     from backend.app.models.job_match import JobMatch
@@ -121,6 +149,8 @@ async def save_and_parse_resume(
     if cloud_url:
         parsed_facts["cloud_url"] = cloud_url
         parsed_facts["storage_type"] = "cloudinary"
+
+    parsed_facts["is_active"] = True
 
     # Create Resume DB record
     resume = Resume(
@@ -201,6 +231,37 @@ def confirm_resume_facts(
         profile_updated=True,
         confirmed_at=now,
     )
+
+
+def activate_resume(
+    db: Session,
+    resume_id: uuid.UUID,
+    user: UserProfile,
+) -> Resume:
+    """Switch the candidate's active CV and sync its facts onto UserProfile."""
+    target = get_resume(db=db, resume_id=resume_id, user_id=user.id)
+
+    for existing in db.query(Resume).filter(Resume.user_profile_id == user.id).all():
+        facts_copy = dict(existing.parsed_facts or {})
+        if existing.id == target.id:
+            facts_copy["is_active"] = True
+            facts_copy["status"] = "confirmed"
+            existing.parsed_facts = facts_copy
+        elif facts_copy.get("is_active"):
+            facts_copy["is_active"] = False
+            existing.parsed_facts = facts_copy
+
+    _apply_resume_facts_to_user(
+        db=db,
+        user=user,
+        parsed_facts=dict(target.parsed_facts or {}),
+        prefer_confirmed=True,
+    )
+
+    db.commit()
+    db.refresh(target)
+    db.refresh(user)
+    return target
 
 
 def delete_resume(db: Session, resume_id: uuid.UUID, user_id: uuid.UUID) -> None:

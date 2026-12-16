@@ -137,8 +137,10 @@ export default function App() {
             fileInputRef={ws.fileInputRef}
             uploadingResume={ws.uploadingResume}
             cvSyncStage={ws.cvSyncStage}
+            switchingResumeId={ws.switchingResumeId}
             initialLoading={ws.initialLoading}
             handleUploadCV={ws.handleUploadCV}
+            handleActivateResume={ws.handleActivateResume}
             handleSaveProfile={ws.handleSaveProfile}
             savingProfile={ws.savingProfile}
             setActiveTab={ws.setActiveTab}

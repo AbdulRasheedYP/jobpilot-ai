@@ -67,7 +67,8 @@ describe('Header Profile Menu, Dark Mode, Guided Onboarding & Minimal CV Rework'
     expect(setActiveTab).toHaveBeenCalledWith('profile');
   });
 
-  it('renders reworked ProfileTab without Account Security nav or yellow verify friction and shows extracted CV summary', () => {
+  it('renders reworked ProfileTab without Account Security nav or yellow verify friction and switches old CV', () => {
+    const handleActivateResume = vi.fn();
     render(
       <ProfileTab
         metaOptions={{ skills: ['Python', 'FastAPI'] }}
@@ -82,17 +83,24 @@ describe('Header Profile Menu, Dark Mode, Guided Onboarding & Minimal CV Rework'
         setProfileForm={vi.fn()}
         resumes={[
           {
-            id: 'res-1',
-            file_name: 'Rasheed_CV.pdf',
+            id: 'res-2',
+            file_name: 'Newer_CV.pdf',
             file_size: 102400,
+            created_at: '2026-12-16T10:00:00Z',
+            parsed_facts: { status: 'confirmed', is_active: true, extracted_skills: ['Python', 'FastAPI', 'React'] },
+          },
+          {
+            id: 'res-1',
+            file_name: 'Older_CV.pdf',
+            file_size: 92400,
             created_at: '2026-12-15T10:00:00Z',
-            parsed_facts: { status: 'confirmed', skills: ['Python', 'FastAPI', 'React'] },
+            parsed_facts: { status: 'confirmed', is_active: false, extracted_skills: ['Java', 'Spring'] },
           },
         ]}
         selectedResume={{
-          id: 'res-1',
-          file_name: 'Rasheed_CV.pdf',
-          parsed_facts: { status: 'confirmed', skills: ['Python', 'FastAPI', 'React'] },
+          id: 'res-2',
+          file_name: 'Newer_CV.pdf',
+          parsed_facts: { status: 'confirmed', is_active: true, extracted_skills: ['Python', 'FastAPI', 'React'] },
         }}
         setSelectedResume={vi.fn()}
         fileInputRef={{ current: null }}
@@ -100,6 +108,7 @@ describe('Header Profile Menu, Dark Mode, Guided Onboarding & Minimal CV Rework'
         cvSyncStage="done"
         initialLoading={false}
         handleUploadCV={vi.fn()}
+        handleActivateResume={handleActivateResume}
         handleSaveProfile={vi.fn()}
         savingProfile={false}
         setActiveTab={vi.fn()}
@@ -127,5 +136,11 @@ describe('Header Profile Menu, Dark Mode, Guided Onboarding & Minimal CV Rework'
     expect(screen.getByText('Synced From Your CV')).toBeInTheDocument();
     expect(screen.getByText(/Backend Developer/i)).toBeInTheDocument();
     expect(screen.getByText(/B\.Tech CSE/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 skills/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Use This/i }));
+    expect(handleActivateResume).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'res-1', file_name: 'Older_CV.pdf' })
+    );
   });
 });

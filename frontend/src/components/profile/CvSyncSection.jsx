@@ -14,6 +14,8 @@ export default function CvSyncSection({
   resumes,
   selectedResume,
   setSelectedResume,
+  onActivateResume,
+  switchingResumeId = null,
   uploadingResume,
   cvSyncStage = 'idle',
   profileForm = {},
@@ -231,7 +233,12 @@ export default function CvSyncSection({
           <div className="divide-y divide-slate-100 border border-[#D5E9E6] rounded-xl overflow-hidden">
             {list.map((r) => {
               const isSelected = selectedResume?.id === r.id;
-              const skillCount = Array.isArray(r.parsed_facts?.skills) ? r.parsed_facts.skills.length : null;
+              const isSwitching = switchingResumeId === r.id;
+              const rawSkills =
+                r.parsed_facts?.confirmed_skills ||
+                r.parsed_facts?.extracted_skills ||
+                r.parsed_facts?.skills;
+              const skillCount = Array.isArray(rawSkills) ? rawSkills.length : null;
 
               return (
                 <div
@@ -255,14 +262,16 @@ export default function CvSyncSection({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setSelectedResume(r)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer border transition-colors ${
+                    disabled={isSelected || Boolean(switchingResumeId)}
+                    onClick={() => (onActivateResume ? onActivateResume(r) : setSelectedResume?.(r))}
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-colors inline-flex items-center gap-1.5 ${
                       isSelected
-                        ? 'bg-[#E8F5F3] text-[#0F766E] border-[#B7DCD6]'
-                        : 'bg-[#F3F9F8] text-slate-600 border-[#D5E9E6] hover:bg-slate-100'
+                        ? 'bg-[#E8F5F3] text-[#0F766E] border-[#B7DCD6] cursor-default'
+                        : 'bg-[#F3F9F8] text-slate-600 border-[#D5E9E6] hover:bg-slate-100 cursor-pointer disabled:opacity-60'
                     }`}
                   >
-                    {isSelected ? 'Selected' : 'Use This'}
+                    {isSwitching && <RefreshCw className="w-3 h-3 animate-spin" />}
+                    <span>{isSelected ? 'Selected' : isSwitching ? 'Switching...' : 'Use This'}</span>
                   </button>
                 </div>
               );

@@ -25,8 +25,10 @@ export default function ProfileTab({
   fileInputRef,
   uploadingResume,
   cvSyncStage = 'idle',
+  switchingResumeId = null,
   initialLoading,
   handleUploadCV,
+  handleActivateResume,
   handleSaveProfile,
   savingProfile,
   setActiveTab,
@@ -139,6 +141,8 @@ export default function ProfileTab({
             resumes={resumes}
             selectedResume={selectedResume}
             setSelectedResume={setSelectedResume}
+            onActivateResume={handleActivateResume}
+            switchingResumeId={switchingResumeId}
             uploadingResume={uploadingResume}
             cvSyncStage={cvSyncStage}
             profileForm={profileForm}
