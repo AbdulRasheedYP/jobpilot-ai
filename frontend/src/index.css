@@ -56,6 +56,15 @@ pre,
   }
 }
 
+@keyframes flowBeam {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
 .animate-fadeIn {
   animation: fadeIn 0.2s ease-out both;
 }
@@ -66,6 +75,10 @@ pre,
 
 .animate-progressFill {
   animation: progressFill 3.2s linear infinite;
+}
+
+.animate-flowBeam {
+  animation: flowBeam 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 /* Subtle custom scrollbars for pickers and execution logs */

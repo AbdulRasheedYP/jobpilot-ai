@@ -37,13 +37,13 @@ class RemotiveAdapter(JobSourceAdapter):
         remote_only: bool = False,
         experience_levels: Optional[List[str]] = None,
     ) -> List[JobPayload]:
-        params = {"limit": 30}
+        params = {"limit": 50}
         if search_term and search_term.strip():
             params["search"] = search_term.strip()
 
         jobs: List[JobPayload] = []
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
+            async with httpx.AsyncClient(timeout=25.0) as client:
                 response = await client.get(self.BASE_URL, params=params)
                 if response.status_code != 200:
                     logger.warning(f"Remotive API returned HTTP {response.status_code}")

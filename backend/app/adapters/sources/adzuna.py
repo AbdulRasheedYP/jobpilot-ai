@@ -51,7 +51,7 @@ class AdzunaAdapter(JobSourceAdapter):
             "app_id": self.app_id,
             "app_key": self.app_key,
             "what": f"remote {search_term}" if remote_only else search_term,
-            "results_per_page": 20,
+            "results_per_page": 30,
             "content-type": "application/json",
         }
         if location and location.lower() not in ("remote", "worldwide", "anywhere", "all"):
@@ -62,7 +62,7 @@ class AdzunaAdapter(JobSourceAdapter):
         jobs: List[JobPayload] = []
 
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
+            async with httpx.AsyncClient(timeout=25.0) as client:
                 response = await client.get(url, params=params)
                 if response.status_code != 200:
                     logger.warning(

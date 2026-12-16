@@ -80,7 +80,7 @@ class JSearchAdapter(JobSourceAdapter):
         params: Dict[str, Any] = {
             "query": query_str,
             "page": str(page),
-            "num_pages": "2",
+            "num_pages": "3",
             "country": resolve_country_code(loc_clean, default="in"),
             "date_posted": _map_jsearch_date_posted(posted_within_days),
         }
@@ -96,7 +96,7 @@ class JSearchAdapter(JobSourceAdapter):
 
         jobs: List[JobPayload] = []
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with httpx.AsyncClient(timeout=40.0) as client:
                 response = await client.get(self.BASE_URL, params=params, headers=headers)
                 if response.status_code == 404:
                     response = await client.get(self.LEGACY_URL, params=params, headers=headers)

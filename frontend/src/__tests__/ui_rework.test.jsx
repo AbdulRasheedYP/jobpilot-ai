@@ -161,6 +161,14 @@ describe('Header Profile Menu, Dark Mode, Guided Onboarding & Minimal CV Rework'
         runHistory={[]}
         agentLogs={[
           {
+            id: 'e0',
+            stage: 'DISCOVERY',
+            event_type: 'SOURCE_FETCHED',
+            message: 'JSEARCH [1/2]: "Python Developer" (Kochi) -> +20 raw',
+            timestamp: '2026-12-16T10:00:02Z',
+            payload: { source: 'jsearch', batch_fetched: 20, total_fetched: 20, completed_calls: 1, total_calls: 2 },
+          },
+          {
             id: 'e1',
             stage: 'VALIDATION',
             event_type: 'WAVE_PROGRESS',
@@ -174,7 +182,11 @@ describe('Header Profile Menu, Dark Mode, Guided Onboarding & Minimal CV Rework'
             event_type: 'PRE_DB_VALIDATION_COMPLETED',
             message: 'Fetched 20 listings -> Validator filtered 17 mismatches',
             timestamp: '2026-12-16T10:00:05Z',
-            payload: { total_fetched: 20, rejected_in_memory: 17 },
+            payload: {
+              total_fetched: 20,
+              rejected_in_memory: 17,
+              rejection_breakdown: { location_or_work_mode: 10, experience_mismatch: 7 },
+            },
           },
           {
             id: 'e3',
@@ -196,8 +208,12 @@ describe('Header Profile Menu, Dark Mode, Guided Onboarding & Minimal CV Rework'
     expect(screen.getByText('Execute')).toBeInTheDocument();
     expect(screen.getByText('Validate')).toBeInTheDocument();
     expect(screen.getByText('Decide')).toBeInTheDocument();
+    expect(screen.getByText(/Live Data Filtering Funnel/i)).toBeInTheDocument();
     expect(screen.getByText('20')).toBeInTheDocument();
     expect(screen.getByText('17')).toBeInTheDocument();
+    expect(screen.getByText(/Location \/ Work Mode: 10/i)).toBeInTheDocument();
+    expect(screen.getByText(/Experience Level: 7/i)).toBeInTheDocument();
+    expect(screen.getByText(/JSEARCH: 20/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Selected Top 3 unique matches/i).length).toBeGreaterThanOrEqual(1);
   });
 });

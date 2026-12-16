@@ -164,7 +164,7 @@ def plan_discovery_execution(
         experience_levels=pref.experience_levels or [],
         max_queries=4,
     )
-    locations = clean_locations[:2] if clean_locations else [None]
+    locations = clean_locations[:3] if clean_locations else [None]
     remote_only = allowed_modes == ["remote"]
     onsite_only = "remote" not in allowed_modes
 
@@ -193,8 +193,8 @@ def plan_discovery_execution(
             for term in top_queries:
                 wave2_tasks.append((src, term, primary_loc))
         else:
-            if top_queries:
-                wave3_tasks.append((src, top_queries[0], primary_loc))
+            for term in top_queries[:2]:
+                wave3_tasks.append((src, term, primary_loc))
 
     planned_waves = [w for w in (wave1_tasks, wave2_tasks, wave3_tasks) if w]
     total_planned_calls = sum(len(w) for w in planned_waves)
@@ -339,6 +339,22 @@ async def _run_discovery_stage(
         f"Executing Wave-tiered API fetch ({', '.join(plan['queries'][:2])}) with early-stop cap ({plan['max_qualified_limit']})...",
     )
 
+    def _on_funnel_update(snapshot: Dict[str, Any]) -> None:
+        src_name = str(snapshot.get("source") or "feed").upper()
+        loc_text = f" ({snapshot['location']})" if snapshot.get("location") else ""
+        log_event(
+            db,
+            run.id,
+            "DISCOVERY",
+            "SOURCE_FETCHED",
+            (
+                f"{src_name} [{snapshot.get('completed_calls', 0)}/{snapshot.get('total_calls', 0)}]: "
+                f"\"{snapshot.get('query', '')}\"{loc_text} -> +{snapshot.get('batch_fetched', 0)} raw "
+                f"(Total scanned: {snapshot.get('total_fetched', 0)}, passed rules: {snapshot.get('qualified_so_far', 0)})."
+            ),
+            snapshot,
+        )
+
     def _on_wave_progress(wave_idx: int, total_waves: int, wave_fetched: int, qualified_total: int) -> None:
         stage = "VALIDATION" if wave_fetched > 0 else "DISCOVERY"
         log_event(
@@ -357,6 +373,7 @@ async def _run_discovery_stage(
 
     import inspect
     rejection_breakdown: Dict[str, int] = {}
+    sig_params = inspect.signature(discover_and_ingest_concurrent).parameters
     discover_kwargs: Dict[str, Any] = {
         "db": db,
         "sources": plan["sources"],
@@ -373,14 +390,23 @@ async def _run_discovery_stage(
         "on_wave_progress": _on_wave_progress,
         "should_stop": lambda: _check_run_stopped_flag(db, run),
     }
-    if "rejection_breakdown" in inspect.signature(discover_and_ingest_concurrent).parameters:
+    if "on_funnel_update" in sig_params:
+        discover_kwargs["on_funnel_update"] = _on_funnel_update
+    if "rejection_breakdown" in sig_params:
         discover_kwargs["rejection_breakdown"] = rejection_breakdown
 
     total_fetched, new_jobs, rejected_count, touched_job_ids = await discover_and_ingest_concurrent(
         **discover_kwargs
     )
 
-    breakdown_parts = [f"{k.replace('_', ' ')}: {v}" for k, v in rejection_breakdown.items() if v > 0]
+    duplicates_skipped = int(rejection_breakdown.get("duplicate_or_seen", 0) or 0)
+    trimmed_overflow = int(rejection_breakdown.get("trimmed_overflow", 0) or 0)
+    rule_rejected = max(0, total_fetched - duplicates_skipped - len(touched_job_ids) - trimmed_overflow)
+    breakdown_parts = [
+        f"{k.replace('_', ' ')}: {v}"
+        for k, v in rejection_breakdown.items()
+        if v > 0 and k != "trimmed_overflow"
+    ]
     breakdown_text = f" ({', '.join(breakdown_parts)})" if breakdown_parts else ""
 
     run.jobs_discovered = new_jobs
@@ -396,10 +422,14 @@ async def _run_discovery_stage(
         ),
         {
             "total_fetched": total_fetched,
+            "duplicates_skipped": duplicates_skipped,
+            "rule_rejected": rule_rejected,
             "rejected_in_memory": rejected_count,
+            "trimmed_overflow": trimmed_overflow,
             "rejection_breakdown": rejection_breakdown,
             "qualified_count": len(touched_job_ids),
             "new_jobs": new_jobs,
+            "sources_used": plan["source_codes"],
         },
     )
     return touched_job_ids, rejection_breakdown

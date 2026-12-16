@@ -439,7 +439,7 @@ export function useJobPilotWorkspace(showToast) {
     if (!isAuthenticated || !isRunning) return undefined;
     const timer = setInterval(() => {
       fetchRunsAndLogs();
-    }, 1200);
+    }, 850);
     return () => clearInterval(timer);
   }, [isAuthenticated, isRunning]);
 

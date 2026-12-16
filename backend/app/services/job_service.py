@@ -366,9 +366,10 @@ async def discover_and_ingest_concurrent(
     pref: Optional[Any] = None,
     planned_waves: Optional[List[List[Tuple[JobSource, str, Optional[str]]]]] = None,
     max_qualified_limit: int = 25,
-    max_concurrency: int = 6,
-    per_call_timeout: float = 30.0,
+    max_concurrency: int = 3,
+    per_call_timeout: float = 45.0,
     on_wave_progress: Optional[Callable[[int, int, int, int], None]] = None,
+    on_funnel_update: Optional[Callable[[Dict[str, Any]], None]] = None,
     should_stop: Optional[Callable[[], bool]] = None,
     rejection_breakdown: Optional[Dict[str, int]] = None,
 ) -> Tuple[int, int, int, List[uuid.UUID]]:
@@ -429,6 +430,13 @@ async def discover_and_ingest_concurrent(
     def _bump(key: str) -> None:
         stats[key] = stats.get(key, 0) + 1
 
+    total_planned_calls = sum(len(w) for w in waves)
+    completed_calls = 0
+
+    async def _tagged_fetch(src: JobSource, term: str, loc: Optional[str]):
+        res = await _bounded_fetch(src, term, loc)
+        return src, term, loc, res
+
     for wave_idx, wave in enumerate(waves, start=1):
         if should_stop is not None and should_stop():
             break  # Halted by user between waves
@@ -436,54 +444,82 @@ async def discover_and_ingest_concurrent(
         if strong_so_far >= max_qualified_limit or len(scored_qualified) >= max_qualified_limit * 2:
             break  # Early stop only once strong (>=80%) quota is filled or 2x qualified pool is available
 
-        tasks = [_bounded_fetch(src, term, loc) for src, term, loc in wave]
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-
+        pending_tasks = [asyncio.create_task(_tagged_fetch(src, term, loc)) for src, term, loc in wave]
         wave_fetched = 0
-        for (src, _, _), res in zip(wave, results):
-            if isinstance(res, Exception):
-                log.warning(f"Concurrent fetch failed/timed out on {src.code}: {res}")
-                continue
-            if not res:
+
+        for fut in asyncio.as_completed(pending_tasks):
+            if should_stop is not None and should_stop():
+                for t in pending_tasks:
+                    if not t.done():
+                        t.cancel()
+                break
+
+            try:
+                src, term, loc, res = await fut
+            except Exception as exc:
+                completed_calls += 1
+                log.warning(f"Concurrent fetch failed/timed out in wave {wave_idx}: {exc}")
                 continue
 
-            wave_fetched += len(res)
-            total_fetched += len(res)
-            for payload in res:
-                canon_url = payload.canonical_url or normalize_url(payload.application_url)
-                if canon_url in seen_canon:
-                    _bump("duplicate_or_seen")
-                    continue
-                fp = _job_fingerprint(getattr(payload, "company_name", None), getattr(payload, "title", None))
-                if fp and fp in seen_fps:
-                    _bump("duplicate_or_seen")
-                    continue
-
-                if validator_fn is not None:
-                    is_qualified, match_score, reject_reason = validator_fn(user, pref, src.code, src.id, payload)
-                    if not is_qualified:
-                        rejected_count += 1
-                        r_low = (reject_reason or "").lower()
-                        if "below threshold" in r_low:
-                            _bump("below_min_score")
-                        elif "experience" in r_low or "senior" in r_low or "fresher" in r_low:
-                            _bump("experience_mismatch")
-                        elif "location" in r_low or "remote" in r_low:
-                            _bump("location_or_work_mode")
-                        elif "older than" in r_low:
-                            _bump("expired_date")
-                        elif "role" in r_low:
-                            _bump("role_mismatch")
-                        else:
-                            _bump("other_gate")
+            completed_calls += 1
+            batch_count = len(res) if res else 0
+            if res:
+                wave_fetched += batch_count
+                total_fetched += batch_count
+                for payload in res:
+                    canon_url = payload.canonical_url or normalize_url(payload.application_url)
+                    if canon_url in seen_canon:
+                        _bump("duplicate_or_seen")
                         continue
-                else:
-                    match_score = 0.0
+                    fp = _job_fingerprint(getattr(payload, "company_name", None), getattr(payload, "title", None))
+                    if fp and fp in seen_fps:
+                        _bump("duplicate_or_seen")
+                        continue
 
-                seen_canon.add(canon_url)
-                if fp:
-                    seen_fps.add(fp)
-                scored_qualified.append((match_score, src, payload))
+                    if validator_fn is not None:
+                        is_qualified, match_score, reject_reason = validator_fn(user, pref, src.code, src.id, payload)
+                        if not is_qualified:
+                            rejected_count += 1
+                            r_low = (reject_reason or "").lower()
+                            if "below threshold" in r_low:
+                                _bump("below_min_score")
+                            elif "experience" in r_low or "senior" in r_low or "fresher" in r_low:
+                                _bump("experience_mismatch")
+                            elif "location" in r_low or "remote" in r_low:
+                                _bump("location_or_work_mode")
+                            elif "older than" in r_low:
+                                _bump("expired_date")
+                            elif "role" in r_low:
+                                _bump("role_mismatch")
+                            else:
+                                _bump("other_gate")
+                            continue
+                    else:
+                        match_score = 0.0
+
+                    seen_canon.add(canon_url)
+                    if fp:
+                        seen_fps.add(fp)
+                    scored_qualified.append((match_score, src, payload))
+
+            if on_funnel_update is not None:
+                on_funnel_update(
+                    {
+                        "wave": wave_idx,
+                        "total_waves": len(waves),
+                        "completed_calls": completed_calls,
+                        "total_calls": total_planned_calls,
+                        "source": src.code,
+                        "query": term,
+                        "location": loc,
+                        "batch_fetched": batch_count,
+                        "total_fetched": total_fetched,
+                        "duplicates_skipped": stats.get("duplicate_or_seen", 0),
+                        "rejected_in_memory": rejected_count,
+                        "qualified_so_far": len(scored_qualified),
+                        "rejection_breakdown": dict(stats),
+                    }
+                )
 
         if on_wave_progress is not None:
             on_wave_progress(wave_idx, len(waves), wave_fetched, len(scored_qualified))
@@ -492,6 +528,8 @@ async def discover_and_ingest_concurrent(
     scored_qualified.sort(key=lambda item: item[0], reverse=True)
     capped_items = [(src, payload) for _, src, payload in scored_qualified[:max_qualified_limit]]
     trimmed_overflow = max(0, len(scored_qualified) - len(capped_items))
+    if trimmed_overflow > 0:
+        stats["trimmed_overflow"] = trimmed_overflow
 
     new_count, _, skipped_invalid, touched_ids = upsert_jobs_batch(db=db, fetched_items=capped_items)
     return total_fetched, new_count, rejected_count + skipped_invalid + trimmed_overflow, touched_ids
