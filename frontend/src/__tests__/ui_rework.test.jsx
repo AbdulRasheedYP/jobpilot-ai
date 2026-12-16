@@ -63,10 +63,8 @@ describe('Header Profile Menu, Dark Mode, Guided Onboarding & Minimal CV Rework'
     expect(screen.getByText(/Start Here • Step 1 of 3/i)).toBeInTheDocument();
     expect(screen.getByText(/Start here: Upload your CV/i)).toBeInTheDocument();
     expect(screen.getByText('1. Upload CV')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Upload CV Now/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /2\. Search Rules/i })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Upload CV Now/i }));
-    expect(setActiveTab).toHaveBeenCalledWith('profile');
   });
 
   it('renders reworked ProfileTab without Account Security nav or yellow verify friction and switches old CV', () => {

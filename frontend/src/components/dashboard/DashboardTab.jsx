@@ -9,7 +9,6 @@ import {
   Play,
   ShieldCheck,
   CheckCircle2,
-  ArrowRight,
   Upload,
   Briefcase,
   Sparkles,
@@ -66,40 +65,27 @@ export default function DashboardTab({
   ];
 
   const nextAction = workflowSteps.find((s) => !s.done) || workflowSteps[2];
-  const NextIcon = nextAction.icon;
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Focused First-Time Spotlight Banner: Highlights ONLY what the user needs to do next */}
+      {/* Focused First-Time Spotlight Banner: Pure informational guide (no extra button) */}
       {!hasEverRun && (
         <div className="bg-white rounded-2xl border-2 border-[#0F766E]/40 p-5 sm:p-6 shadow-sm space-y-5 animate-fadeIn">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#E8F5F3] border border-[#B7DCD6] text-[11px] font-bold text-[#0F766E]">
-                <span className="w-2 h-2 rounded-full bg-[#0F766E] animate-pulse" />
-                <span>
-                  {nextAction.num === 1
-                    ? 'Start Here • Step 1 of 3'
-                    : `Next Step • Step ${nextAction.num} of 3`}
-                </span>
-              </div>
-              <h2 className="text-lg sm:text-xl font-extrabold text-[#134E4A] tracking-tight">
-                {nextAction.title}
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-500 max-w-xl leading-relaxed">
-                {nextAction.subtitle}
-              </p>
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#E8F5F3] border border-[#B7DCD6] text-[11px] font-bold text-[#0F766E]">
+              <span className="w-2 h-2 rounded-full bg-[#0F766E] animate-pulse" />
+              <span>
+                {nextAction.num === 1
+                  ? 'Start Here • Step 1 of 3'
+                  : `Next Step • Step ${nextAction.num} of 3`}
+              </span>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab(nextAction.tab)}
-              className="px-5 py-3 bg-[#0F766E] hover:bg-teal-800 text-white text-xs sm:text-sm font-bold rounded-xl inline-flex items-center justify-center gap-2 shadow-md shadow-teal-900/15 cursor-pointer transition-all shrink-0"
-            >
-              <NextIcon className="w-4 h-4" />
-              <span>{nextAction.cta}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+            <h2 className="text-lg sm:text-xl font-extrabold text-[#134E4A] tracking-tight">
+              {nextAction.title}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 max-w-2xl leading-relaxed">
+              {nextAction.subtitle}
+            </p>
           </div>
 
           {/* Plain 3-step stage indicator (non-button visual stepper) */}
