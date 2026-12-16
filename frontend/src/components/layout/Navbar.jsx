@@ -68,7 +68,7 @@ export default function Navbar({
                 JobPilot AI
               </h1>
               <span className="text-[10px] font-semibold text-[#0F766E]">
-                Validated Job SaaS
+                Verified Job Copilot
               </span>
             </div>
           </div>

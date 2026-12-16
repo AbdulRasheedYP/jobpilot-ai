@@ -4,11 +4,11 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![PostgreSQL](https://img.shields.io/badge/Neon-PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://neon.tech/)
-[![Pytest](https://img.shields.io/badge/Pytest-90%2F90%20Passed-10B981)](#testing)
-[![Vitest](https://img.shields.io/badge/Vitest-5%2F5%20Passed-6E9F18)](#testing)
+[![Pytest](https://img.shields.io/badge/Pytest-94%2F94%20Passed-10B981)](#testing)
+[![Vitest](https://img.shields.io/badge/Vitest-7%2F7%20Passed-6E9F18)](#testing)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B)](https://opensource.org/licenses/MIT)
 
-**Multi-tenant SaaS platform for real-time worldwide job discovery, deterministic 3-layer eligibility validation, and CV-grounded application tracking — built with zero mock data and zero AI hallucination.**
+**Full-stack AI web platform for real-time worldwide job discovery, deterministic 3-layer eligibility validation, CV-grounded application tracking, and Razorpay plan quotas — built with zero mock data and zero AI hallucination.**
 
 ---
 
@@ -44,7 +44,7 @@ flowchart LR
    - **Gate 1 — Criteria & Link Integrity:** Filters invalid/placeholder links, stale postings (`1`/`3`/`7`/`30` days), excluded companies, and mismatched roles or locations.
    - **Gate 2 — Profile Eligibility:** Checks seniority tier (`fresher`, `junior`, `mid`, `senior`) and work authorization rules.
    - **Gate 3 — Weighted CV Alignment (`0–100%`):** Scores verified overlap across **Skills (`40%`)**, **Role Alignment (`25%`)**, **Experience Fit (`15%`)**, **Location/Mode (`10%`)**, and **Education (`10%`)**.
-2. **Production SaaS Auth, Real Email OTP & Session Revocation ([auth_service.py](backend/app/services/auth_service.py), [email_service.py](backend/app/services/email_service.py), [security.py](backend/app/core/security.py)):**
+2. **Production Auth, Real Email OTP & Session Revocation ([auth_service.py](backend/app/services/auth_service.py), [email_service.py](backend/app/services/email_service.py), [security.py](backend/app/core/security.py)):**
    - **Mandatory Email OTP Verification:** Powered by Resend HTTPS API with custom domain DKIM/SPF (`email_otps` table stores HMAC-SHA256 hashed 6-digit CSPRNG codes with 10-minute TTL, max attempt lockout, and 60s resend cooldown).
    - **Forgot & Reset Password + Google Sign-In:** Full OTP password reset flow and Google Identity Services (`id_token` server-side verification via Google `tokeninfo`).
    - **JWT Revocation (`token_version`) & Rate Limiting:** Server-side `token_version` invalidates prior sessions immediately on `POST /auth/logout`, password change, and password reset; sliding-window limiter (`429`) protects login, signup, and OTP routes ([rate_limit.py](backend/app/core/rate_limit.py)).
@@ -53,7 +53,7 @@ flowchart LR
    - Complete per-user isolation (`user_profile_id`) across profiles, CVs, search preferences, saved bookmarks (`saved_jobs`), matches, agent runs, and applications.
    - Origin CSRF validation, security headers, structured error envelopes, and `X-Request-ID` / `X-Process-Time-Ms` headers.
 4. **Modern React Workspace & 6-Box OTP UI ([frontend/src/](frontend/src/)):**
-   - Clean 5-step SaaS workflow (`1. CV & Profile` → `2. Search & Rules` → `3. Agent Execution` → `4. Validated Jobs` → `5. Applications`), skeleton loaders, animated pipeline showcase, and a reusable 6-digit OTP box input (`OtpBoxInput`).
+   - Clean 5-step workflow (`1. CV & Profile` → `2. Search & Rules` → `3. Agent Execution` → `4. Validated Jobs` → `5. Applications`), skeleton loaders, animated pipeline showcase, and a reusable 6-digit OTP box input (`OtpBoxInput`).
 
 ---
 
@@ -62,7 +62,7 @@ flowchart LR
 | Layer | Technologies |
 |---|---|
 | **Frontend** | React 18 (JavaScript), Vite 5, Tailwind CSS, Axios, Lucide Icons, Vitest + React Testing Library (Vercel) |
-| **Backend** | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic (`0001`–`0005`), HTTPX, Bcrypt, PyJWT/Jose (Render Docker) |
+| **Backend** | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic (`0001`–`0006`), HTTPX, Bcrypt, PyJWT/Jose (Render Docker) |
 | **Database & Storage** | Neon Serverless PostgreSQL (`JSONB`, UUIDs), Cloudinary Raw Storage |
 | **Auth & Email** | Resend Transactional Email API, Google Identity Services (OAuth 2.0 ID Tokens) |
 | **Job Feeds & AI** | JSearch (RapidAPI), Adzuna, Remotive, SerpApi, RemoteOK, Arbeitnow, JobSpy; Gemini / Groq / OpenAI |
@@ -76,16 +76,16 @@ flowchart LR
 jobpilot-ai/
 ├── .github/workflows/ci.yml      # GitHub Actions (Pytest + Vitest + Vite Build)
 ├── backend/
-│   ├── alembic/versions/         # DB migrations (0001 through 0005)
+│   ├── alembic/versions/         # DB migrations (0001 through 0006)
 │   ├── app/
 │   │   ├── adapters/sources/     # Pluggable live job API adapters
-│   │   ├── api/v1/endpoints/     # Auth, Profile, Preferences, Resumes, Agent, Jobs, Matches, Applications
+│   │   ├── api/v1/endpoints/     # Auth, Profile, Preferences, Resumes, Agent, Jobs, Matches, Applications, Billing
 │   │   ├── core/                 # Config, DB engine, JWT + token_version security, rate limiter
-│   │   ├── models/               # SQLAlchemy 2.0 ORM models (including EmailOTP, SavedJob)
+│   │   ├── models/               # SQLAlchemy 2.0 ORM models (including EmailOTP, SavedJob, BillingTransaction)
 │   │   ├── schemas/              # Authoritative Pydantic v2 request/response validators
-│   │   ├── services/             # Agent wave runner, 3-layer matcher, Resend email OTP, CV parser, storage
+│   │   ├── services/             # Agent wave runner, 3-layer matcher, Resend email OTP, billing/quotas, CV parser, storage
 │   │   └── workers/              # Celery async worker setup
-│   ├── tests/                    # Automated Pytest suite (90 tests)
+│   ├── tests/                    # Automated Pytest suite (94 tests)
 │   └── Dockerfile
 ├── frontend/
 │   ├── src/
@@ -136,7 +136,7 @@ npm test --prefix frontend
 npm run build --prefix frontend
 ```
 
-Verified status: **`90 passed, 0 warnings`** (Backend Pytest) | **`5 passed`** (Frontend Vitest) | **`0 errors`** (Vite Production Build).
+Verified status: **`94 passed, 0 warnings`** (Backend Pytest) | **`7 passed`** (Frontend Vitest) | **`0 errors`** (Vite Production Build).
 
 ---
 

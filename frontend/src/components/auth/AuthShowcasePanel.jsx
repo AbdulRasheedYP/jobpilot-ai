@@ -63,7 +63,7 @@ export default function AuthShowcasePanel() {
           <div>
             <h1 className="text-xl font-extrabold tracking-tight text-[#134E4A]">JobPilot AI</h1>
             <p className="text-[11px] text-[#0F766E] font-semibold tracking-wide uppercase">
-              Worldwide Job Search SaaS
+              Verified Job Discovery
             </p>
           </div>
         </div>

@@ -238,7 +238,7 @@ export default function AuthPage({ onAuthSuccess }) {
           <div>
             <span className="text-lg font-extrabold tracking-tight text-[#134E4A]">JobPilot AI</span>
             <p className="text-[10px] font-semibold text-[#0F766E] uppercase tracking-wider">
-              Worldwide Job Search SaaS
+              Verified Job Discovery
             </p>
           </div>
         </div>
