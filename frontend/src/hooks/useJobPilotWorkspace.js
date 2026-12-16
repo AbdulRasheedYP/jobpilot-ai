@@ -545,9 +545,9 @@ export function useJobPilotWorkspace(showToast) {
         localStorage.setItem('jobpilot_email', profileForm.email);
       }
 
-      // Unified Step 1 flow: confirm extracted CV facts seamlessly on Save
+      // Keep active CV's confirmed facts in sync whenever profile edits are saved
       let verifiedCv = false;
-      if (selectedResume && selectedResume.parsed_facts?.status !== 'confirmed') {
+      if (selectedResume?.id) {
         const confirmRes = await authFetch(`/resumes/${selectedResume.id}/confirm`, {
           method: 'PUT',
           body: JSON.stringify({
