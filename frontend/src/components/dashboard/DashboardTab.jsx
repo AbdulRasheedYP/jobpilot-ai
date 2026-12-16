@@ -102,38 +102,48 @@ export default function DashboardTab({
             </button>
           </div>
 
-          {/* Minimal 3-step roadmap bar */}
-          <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100">
-            {workflowSteps.map((step) => {
-              const isCurrent = step.num === nextAction.num && !step.done;
-              return (
-                <button
-                  key={step.num}
-                  type="button"
-                  onClick={() => setActiveTab(step.tab)}
-                  className={`px-3 py-2 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2 ${
-                    step.done
-                      ? 'bg-[#E8F5F3]/70 border-[#B7DCD6] text-[#0F766E]'
-                      : isCurrent
-                      ? 'bg-[#F3F9F8] border-[#0F766E] text-[#134E4A] font-bold'
-                      : 'bg-white border-[#D5E9E6] text-slate-400 opacity-75 hover:opacity-100'
-                  }`}
-                >
-                  <span
-                    className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 ${
-                      step.done
-                        ? 'bg-[#0F766E] text-white'
-                        : isCurrent
-                        ? 'bg-[#0F766E] text-white'
-                        : 'bg-slate-100 text-slate-500'
-                    }`}
-                  >
-                    {step.done ? <CheckCircle2 className="w-3 h-3" /> : step.num}
-                  </span>
-                  <span className="text-[11px] font-semibold truncate">{step.shortLabel}</span>
-                </button>
-              );
-            })}
+          {/* Plain 3-step stage indicator (non-button visual stepper) */}
+          <div className="pt-3.5 border-t border-slate-100">
+            <div className="flex items-center justify-between gap-2 sm:gap-4">
+              {workflowSteps.map((step, idx) => {
+                const isCurrent = step.num === nextAction.num && !step.done;
+                return (
+                  <React.Fragment key={step.num}>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 transition-colors ${
+                          step.done
+                            ? 'bg-[#0F766E] text-white'
+                            : isCurrent
+                            ? 'bg-[#0F766E] text-white ring-4 ring-[#E8F5F3]'
+                            : 'bg-slate-100 text-slate-400'
+                        }`}
+                      >
+                        {step.done ? <CheckCircle2 className="w-3 h-3" /> : step.num}
+                      </span>
+                      <span
+                        className={`text-[11px] truncate ${
+                          step.done
+                            ? 'font-semibold text-[#0F766E]'
+                            : isCurrent
+                            ? 'font-bold text-[#134E4A]'
+                            : 'font-medium text-slate-400'
+                        }`}
+                      >
+                        {step.shortLabel}
+                      </span>
+                    </div>
+                    {idx < workflowSteps.length - 1 && (
+                      <div
+                        className={`flex-1 h-0.5 rounded-full transition-colors ${
+                          step.done ? 'bg-[#0F766E]' : 'bg-slate-200'
+                        }`}
+                      />
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}
